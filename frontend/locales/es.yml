@@ -1,0 +1,25 @@
+es:
+  v5_thumbnail_readiness_report_job:
+    _singular: "v5 Thumbnail Readiness: informe"
+    _plural: "v5 Thumbnail Readiness: informes"
+    report: Informe
+    report_multiple_thumbnails: Registros que muestran varias miniaturas o iconos
+    report_resource_cover: Fondos cuya miniatura puede cambiar
+    report_publication_mismatch: Miniaturas de objetos digitales no publicados o bloqueados
+    report_accession_representatives: Actas de ingreso con más de una representación marcada como representativa
+    scope: Repositorios
+    scope_all: Todos los repositorios
+    scope_repository: Solo este repositorio
+    _frontend:
+      intro: "Ejecútelo antes de actualizar a v5. Cada informe lista los registros cuyas miniaturas o iconos cambian con la actualización a v5 y sobre los que la actualización no puede decidir por usted. Descargue el CSV en Files, marque sus elecciones con Y y súbalo con «v5 Thumbnail Readiness: aplicar cambios»."
+  v5_thumbnail_readiness_remediate_job:
+    _singular: "v5 Thumbnail Readiness: aplicar cambios"
+    _plural: "v5 Thumbnail Readiness: aplicar cambios"
+    file: CSV del informe editado
+    dry_run: Simulación
+    _frontend:
+      intro: "Suba un CSV de «v5 Thumbnail Readiness: informe» con sus elecciones marcadas con Y. Los registros modificados después del informe se omiten. Empiece con una simulación, que no escribe nada; el CSV de resultados indica qué pasaría con cada fila."
+  job:
+    types:
+      v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness: informe"
+      v5_thumbnail_readiness_remediate_job: "v5 Thumbnail Readiness: aplicar cambios"

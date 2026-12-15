@@ -29,6 +29,9 @@ published and unsuppressed, you most likely have nothing to do. The reports tell
 
 After the v5 upgrade, remove it from `AppConfig[:plugins]`.
 
+The staff interface forms are in English, German, Spanish, French, Japanese and Ukrainian (the
+languages users can choose in 3.4.0 to 4.2.1). The CSV columns, the job logs and the `Y` marks stay in English.
+
 ## Use
 
 As a system administrator, in any repository: **Create > Background Job > v5 Thumbnail Readiness
