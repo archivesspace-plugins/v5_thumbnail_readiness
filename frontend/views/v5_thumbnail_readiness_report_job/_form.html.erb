@@ -1,0 +1,8 @@
+<div class="alert alert-info">
+  <p><%= I18n.t("v5_thumbnail_readiness_report_job._frontend.intro") %></p>
+</div>
+
+<%= form.label_and_select("report", %w[multiple_thumbnails resource_cover publication_mismatch accession_representatives].map { |r| [I18n.t("v5_thumbnail_readiness_report_job.report_#{r}"), r] }) %>
+<%= form.label_and_select("scope", %w[all repository].map { |s| [I18n.t("v5_thumbnail_readiness_report_job.scope_#{s}"), s] }) %>
+<%# The staff interface names downloaded job files by this format %>
+<%= form.hidden_input("format", "csv") %>

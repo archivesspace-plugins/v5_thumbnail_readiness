@@ -1,0 +1,110 @@
+# v5 Thumbnail Readiness
+
+An ArchivesSpace plugin to run **before upgrading to v5**. It lists the records whose thumbnails or
+icons the v5 upgrade changes in ways the upgrade cannot decide for you, and applies your choices.
+
+Supported: ArchivesSpace **3.4.0 to 4.2.1**, MySQL. On a database already upgraded to v5 the jobs stop
+with a message. Older than 3.4.0: upgrade to 4.2.1 first, run the plugin, then upgrade to v5.
+
+## Do I need it?
+
+In v5 a resource, archival object or accession page shows at most one thumbnail: the one of its
+representative digital object instance (Make Representative), or for a resource the first one in its
+tree. The v5 upgrade marks a record's only digital object instance representative by itself (migration
+185). Until v5, pages could also show:
+
+- several thumbnails or generic icons, one per digital object instance;
+- a thumbnail from an unpublished or suppressed digital object or component;
+- a resource thumbnail from its tree that v5 replaces with another one.
+
+If none of your records link more than one digital object, and all digital objects with images are
+published and unsuppressed, you most likely have nothing to do. The reports tell you for sure.
+
+## Install
+
+1. Download the [latest release](https://github.com/archivesspace-plugins/v5_thumbnail_readiness/releases)
+   (or clone this repository) into `plugins/v5_thumbnail_readiness`.
+2. Add it to `config/config.rb`: `AppConfig[:plugins] = ['local', 'v5_thumbnail_readiness']`
+3. Restart ArchivesSpace.
+
+After the v5 upgrade, remove it from `AppConfig[:plugins]`.
+
+## Use
+
+As a system administrator, in any repository: **Create > Background Job > v5 Thumbnail Readiness
+Report**. Pick a report and whether to look at all repositories or this one. When the job completes,
+download the CSV under **Files**.
+
+Fill in the editable column(s) with `Y`, save as CSV (UTF-8) and upload it with **Create > Background
+Job > v5 Thumbnail Readiness Apply Changes**. Keep **Dry run** checked the first time: the job then
+writes nothing, and its result CSV (the second file under Files) says for each row whether it would be
+changed, left unchanged, skipped or rejected, and why. Then run it again without Dry run.
+
+- A record edited since the report is skipped (its lock version changed). Run the report again for it.
+- Rows without `Y` change nothing. Extra columns you add are ignored; do not change the others.
+- Changed records are reindexed. Every change is plain database writes to the flags shown in the
+  report, so the records' other data and their instance ids stay as they are.
+- Back up the database first, as for any batch change.
+
+### Records showing several thumbnails or icons
+
+Resources and archival objects whose page shows one thumbnail or icon per digital object instance,
+where v5 will show only one. One row per digital object instance.
+
+- Case `a`: no representative instance, two or more thumbnails or icons. (Records with exactly one are
+  marked representative by the upgrade itself and are not listed.)
+- Case `b`: an instance is marked representative, but its digital object has no file version that
+  this version can show as the representative image (for example its image is a data: URI, or it has
+  only a link), so the page shows the other instances too. v5 shows only the representative one.
+
+Editable: `make_representative`. Put `Y` on the instance to show in v5, at most one per record. In case
+`b` this moves the representative flag. Resources whose thumbnail comes from their tree are in the next
+report instead.
+
+### Resources whose thumbnail may change
+
+Resources whose thumbnail comes from an archival object in their tree, where v5 may show another one:
+
+- Case `a`: the upgrade will mark a single instance representative on the resource itself or on an
+  archival object that comes earlier in the tree (`competing_record_uri`), and v5 shows that one first.
+- Case `b`: the resource has its own representative instance that this version cannot display, so it
+  used the tree. v5 shows the resource's own one first.
+
+Nothing to upload. To keep the current thumbnail (`cover_from_record_uri`, `cover_digital_object_uri`):
+
+- link that digital object to the resource as well and make that instance representative; or
+- case `b`: clear the resource's representative instance (click the "Representative" label of the
+  instance in the staff interface) or move it. If `would_185_remark` is `Y`, the resource then has a
+  single instance that the upgrade marks representative again, so this does not help;
+- or accept the new thumbnail. After the upgrade the same changes can be made in v5.
+
+### Thumbnails from unpublished or suppressed digital objects
+
+Records whose thumbnail or icon comes from a digital object or component that is unpublished or
+suppressed. This version shows them; v5 does not. One row per unpublished or suppressed record in the
+image's chain: the digital object, and for an image from a component, the component and its parents.
+
+Editable: `publish`, `unsuppress` (that row's digital object or component), `unpublish_file_version`
+(the file version shown, to stop showing the image now too). Only what you mark changes: publishing a
+component does not publish its parents. When a marked image would still not show in v5, the log says so.
+
+### Accessions with more than one representative instance
+
+Possible only through the API. The upgrade keeps the first; to keep another, put `Y` in
+`make_representative` on it (one per accession).
+
+## Testing
+
+`spec/`: the rules, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+):
+
+    ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
+
+`test/run.sh`: Docker. Seeds the cases of the specification through the API of each release, runs both
+jobs and checks the CSVs and records, then checks that the jobs refuse a database upgraded by v5.
+
+    test/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
+    test/run.sh 4.2.1            # one release
+    test/run.sh try 4.2.1        # leave it running: http://localhost:8080, admin / admin
+    test/run.sh down             # remove containers and data
+
+Specification: ANW-3070.

@@ -1,0 +1,276 @@
+require_relative 'reports'
+
+module V5ThumbnailReadiness
+  # Applies an edited report CSV. Each record (or, for publication, each digital object, component and
+  # file version) is checked and changed in its own transaction: the lock version and the flags the report
+  # showed must still be in the database, otherwise that record is skipped and the others go ahead.
+  # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass
+  # today's validation. Changed records get a new lock version and system_mtime, so they are reindexed.
+  class Remediation
+    # status: changed (would change in a dry run), unchanged, skipped, error
+    Result = Struct.new(:row_numbers, :status, :message, keyword_init: true)
+
+    RECORD_TABLES = {'resource' => :resource, 'archival_object' => :archival_object, 'accession' => :accession}.freeze
+
+    attr_reader :results, :changed_uris, :warnings
+
+    def initialize(db, rows, username:, dry_run:)
+      @db = db
+      @rows = rows
+      @username = username
+      @dry_run = dry_run
+      @results = []
+      @changed_uris = []
+      @warnings = []
+    end
+
+    def report
+      @report ||= begin
+        reports = @rows.map { |row| row['report'] }.uniq
+        raise ArgumentError, 'The file has no rows' if @rows.empty?
+        raise ArgumentError, "The file is not a report of this plugin (column \"report\": #{reports.join(', ')})" unless reports.length == 1 && Reports::ALL.include?(reports.first)
+        raise ArgumentError, 'The resource cover report has nothing to apply: follow the workarounds in the README' if reports.first == Reports::RESOURCE_COVER
+
+        missing = Reports::COLUMNS[reports.first] - @rows.first.keys
+        raise ArgumentError, "Columns missing: #{missing.join(', ')}" unless missing.empty?
+
+        reports.first
+      end
+    end
+
+    def run
+      report == Reports::PUBLICATION_MISMATCH ? apply_publication : apply_representatives
+      self
+    end
+
+    def summary
+      @results.group_by(&:status).map { |status, list| [status, list.sum { |r| r.row_numbers.length }] }.to_h
+    end
+
+    # Row number (header = 1) => [status, message]
+    def row_statuses
+      @results.each_with_object({}) { |r, h| r.row_numbers.each { |n| h[n] = [r.status, r.message] } }
+    end
+
+    private
+
+    # [row number (header = 1), row]
+    def numbered
+      @numbered ||= @rows.each_with_index.map { |row, i| [i + 2, row] }
+    end
+
+    def result(rows, status, message)
+      @results << Result.new(row_numbers: rows.map { |n, _| n }, status: status, message: message)
+    end
+
+    def yes?(value)
+      value.to_s.strip.casecmp('y').zero?
+    end
+
+    # --- Representative instances (multiple_thumbnails, accession_representatives)
+
+    def apply_representatives
+      allowed = report == Reports::ACCESSION_REPRESENTATIVES ? %w[accession] : %w[resource archival_object]
+      numbered.group_by { |_, row| row['record_uri'] }.each do |uri, rows|
+        types = rows.map { |_, row| row['record_type'] }.uniq
+        next result(rows, 'error', "record_type must be #{allowed.join(' or ')}") unless types.length == 1 && allowed.include?(types.first)
+
+        chosen = rows.select { |_, row| yes?(row['make_representative']) }
+        next result(rows, 'unchanged', 'no Y in make_representative') if chosen.empty?
+        next result(rows, 'error', 'more than one Y in make_representative') if chosen.length > 1
+
+        transaction(rows) { change_representative(uri, RECORD_TABLES.fetch(types.first), rows, chosen.first[1]) }
+      end
+    end
+
+    def change_representative(uri, table, rows, chosen)
+      record_id = id_from_uri(uri, table)
+      fk = :"#{table}_id"
+      instances = @db[:instance].join(:instance_do_link_rlshp, :instance_id => :id)
+                    .where(Sequel.qualify(:instance, fk) => record_id).order(Sequel.qualify(:instance, :id))
+                    .select(Sequel.qualify(:instance, :id), Sequel.qualify(:instance, :is_representative),
+                            Sequel.qualify(:instance_do_link_rlshp, :digital_object_id)).all
+      by_key = keyed_instances(instances)
+
+      reported = rows.select { |_, row| yes?(row['current_representative']) }.map { |_, row| instance_key(row) }.sort
+      current = by_key.select { |_, i| i[:is_representative] == 1 }.keys.sort
+      return [:skipped, 'representative instances changed since the report'] unless reported == current
+
+      target = by_key[instance_key(chosen)]
+      return [:error, "no instance #{instance_key(chosen)} on the record"] unless target
+      return [:unchanged, 'already the only representative instance'] if current == [instance_key(chosen)]
+
+      lock!(table, record_id, rows.first[1]['record_lock_version'])
+      return [:changed, "would make #{instance_key(chosen)} representative"] if @dry_run
+
+      @db[:instance].where(fk => record_id).update(:is_representative => nil)
+      @db[:instance].where(:id => target[:id]).update(:is_representative => 1)
+      touch_record(table, record_id)
+      [:changed, "made #{instance_key(chosen)} representative#{current.empty? ? '' : " instead of #{current.join(', ')}"}"]
+    end
+
+    # "<digital object uri>#<n-th instance of it on the record>" => instance row
+    def keyed_instances(instances)
+      seen = Hash.new(0)
+      repos = @db[:digital_object].where(:id => instances.map { |i| i[:digital_object_id] }).to_hash(:id, :repo_id)
+      instances.each_with_object({}) do |i, h|
+        do_id = i[:digital_object_id]
+        h["/repositories/#{repos[do_id]}/digital_objects/#{do_id}##{seen[do_id] += 1}"] = i
+      end
+    end
+
+    def instance_key(row)
+      "#{row['digital_object_uri']}##{row['instance_occurrence']}"
+    end
+
+    # --- Publication (publication_mismatch)
+
+    def apply_publication
+      rows = numbered
+      rows.group_by { |_, row| row['hidden_record_uri'] }.each do |uri, group|
+        publish = group.any? { |_, row| yes?(row['publish']) }
+        unsuppress = group.any? { |_, row| yes?(row['unsuppress']) }
+        next result(group, 'unchanged', 'no Y in publish or unsuppress') unless publish || unsuppress
+
+        transaction(group) { change_publication(uri, group.first[1], publish, unsuppress) }
+      end
+
+      rows.select { |_, row| yes?(row['unpublish_file_version']) }.group_by { |_, row| row['file_version_id'] }.each do |id, group|
+        transaction(group) { unpublish_file_version(Integer(id), group.first[1]) }
+      end
+
+      warn_still_hidden(rows)
+    end
+
+    def change_publication(uri, row, publish, unsuppress)
+      table = row['hidden_record_type'] == 'digital_object_component' ? :digital_object_component : :digital_object
+      id = id_from_uri(uri, table)
+      current = @db[table].where(:id => id).select(:publish, :suppressed).first
+      return [:error, 'no longer exists'] unless current
+
+      reported = [row['hidden_record_published'] == 'true', row['hidden_record_suppressed'] == 'true']
+      return [:skipped, 'published or suppressed changed since the report'] unless reported == [current[:publish] == 1, current[:suppressed] == 1]
+
+      changes = {}
+      changes[:publish] = 1 if publish && current[:publish] != 1
+      changes[:suppressed] = 0 if unsuppress && current[:suppressed] == 1
+      return [:unchanged, 'already published and unsuppressed'] if changes.empty?
+
+      lock!(table, id, row['hidden_record_lock_version'])
+      done = changes.keys.map { |k| k == :publish ? 'published' : 'unsuppressed' }.join(' and ')
+      return [:changed, "would be #{done}"] if @dry_run
+
+      @db[table].where(:id => id).update(changes)
+      touch_digital_record(table, id)
+      [:changed, done]
+    end
+
+    def unpublish_file_version(id, row)
+      fv = @db[:file_version].where(:id => id).select(:publish, :digital_object_id, :digital_object_component_id).first
+      return [:error, "file version #{id} no longer exists"] unless fv
+      return [:unchanged, "file version #{id} already unpublished"] unless fv[:publish] == 1
+      return [:changed, "file version #{id} would be unpublished"] if @dry_run
+
+      @db[:file_version].where(:id => id).update(:publish => 0)
+      if fv[:digital_object_component_id]
+        bump(:digital_object_component, fv[:digital_object_component_id])
+        touch_digital_record(:digital_object_component, fv[:digital_object_component_id])
+      else
+        bump(:digital_object, fv[:digital_object_id])
+        touch_digital_record(:digital_object, fv[:digital_object_id])
+      end
+      [:changed, "file version #{id} unpublished"]
+    end
+
+    # An image whose chain keeps an unpublished or suppressed record, and whose file version stays
+    # published, will not show in v5
+    def warn_still_hidden(rows)
+      changed = @results.select { |r| ['changed', 'would change'].include?(r.status) }.flat_map(&:row_numbers)
+      rows.group_by { |_, row| row.values_at('record_uri', 'image_path', 'digital_object_uri', 'file_version_id') }.each do |(record_uri, path, do_uri, fv_id), group|
+        next unless group.any? { |n, row| changed.include?(n) && (yes?(row['publish']) || yes?(row['unsuppress'])) }
+        next if group.any? { |n, row| changed.include?(n) && yes?(row['unpublish_file_version']) }
+        next if group.all? { |n, row| fixed_row?(n, row, changed) }
+
+        @warnings << "#{record_uri}: the #{path} image of #{do_uri} (file version #{fv_id}) still won't show in v5: part of it stays unpublished or suppressed"
+      end
+    end
+
+    def fixed_row?(number, row, changed)
+      return false unless changed.include?(number)
+
+      (row['hidden_record_published'] == 'true' || yes?(row['publish'])) &&
+        (row['hidden_record_suppressed'] != 'true' || yes?(row['unsuppress']))
+    end
+
+    # --- Shared
+
+    # Dry runs and records that are not changed roll back
+    def transaction(rows)
+      outcome = nil
+      @db.transaction(:savepoint => true) do
+        outcome = yield
+        raise Sequel::Rollback if @dry_run || outcome.first != :changed
+      end
+      status = outcome[0] == :changed && @dry_run ? 'would change' : outcome[0].to_s
+      result(rows, status, outcome[1])
+    rescue LockError => e
+      result(rows, 'skipped', e.message)
+    rescue StandardError => e
+      result(rows, 'error', "#{e.class}: #{e.message}")
+    end
+
+    class LockError < StandardError; end
+
+    # Fails unless the lock version is the one in the report; bumps it
+    def lock!(table, id, expected)
+      updated = @db[table].where(:id => id, :lock_version => Integer(expected))
+                  .update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now, :user_mtime => now,
+                          :last_modified_by => @username)
+      raise LockError, 'record changed since the report (lock version)' unless updated == 1
+    end
+
+    def bump(table, id)
+      @db[table].where(:id => id).update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now,
+                                         :user_mtime => now, :last_modified_by => @username)
+    end
+
+    # Reindex the record, and for an archival object its resource (its cover may come from the tree)
+    def touch_record(table, id)
+      @db[table].where(:id => id).update(:system_mtime => now)
+      @changed_uris << uri_for(table, id)
+      return unless table == :archival_object
+
+      @db[:resource].where(:id => @db[:archival_object].where(:id => id).select(:root_record_id)).update(:system_mtime => now)
+    end
+
+    # A digital object or component changed: reindex it and every record with an instance of its digital object
+    def touch_digital_record(table, id)
+      do_id = table == :digital_object ? id : @db[:digital_object_component].where(:id => id).get(:root_record_id)
+      @db[:digital_object].where(:id => do_id).update(:system_mtime => now)
+      @changed_uris << uri_for(table, id)
+      links = @db[:instance].join(:instance_do_link_rlshp, :instance_id => :id)
+                .where(Sequel.qualify(:instance_do_link_rlshp, :digital_object_id) => do_id)
+                .select(:resource_id, :archival_object_id, :accession_id).all
+      %i[resource archival_object accession].each do |t|
+        ids = links.map { |l| l[:"#{t}_id"] }.compact.uniq
+        ids.each { |record_id| touch_record(t, record_id) }
+      end
+    end
+
+    def uri_for(table, id)
+      repo_id = @db[table].where(:id => id).get(:repo_id)
+      "/repositories/#{repo_id}/#{table}s/#{id}"
+    end
+
+    def id_from_uri(uri, table)
+      match = %r{\A/repositories/\d+/#{table}s/(\d+)\z}.match(uri.to_s)
+      raise ArgumentError, "not a #{table} URI: #{uri}" unless match
+
+      Integer(match[1])
+    end
+
+    def now
+      @now ||= Time.now
+    end
+  end
+end
