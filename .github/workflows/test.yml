@@ -12,7 +12,7 @@ jobs:
       matrix:
         image: ['ruby:3.3', 'jruby:9.2'] # jruby 9.2 = Ruby 2.5, the floor of ArchivesSpace 3.4.x
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
 
   releases:
@@ -28,7 +28,7 @@ jobs:
           - version: 4.2.1
             v5_check: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: V5_CHECK=${{ matrix.v5_check || 0 }} test/run.sh ${{ matrix.version }}
       - if: always()
         run: test/run.sh down
