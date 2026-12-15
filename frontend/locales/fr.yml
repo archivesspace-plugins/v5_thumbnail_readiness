@@ -1,0 +1,26 @@
+fr:
+  v5_thumbnail_readiness_report_job:
+    _singular: "v5 Thumbnail Readiness : rapport"
+    _plural: "v5 Thumbnail Readiness : rapports"
+    report: Rapport
+    report_multiple_thumbnails: Notices affichant plusieurs miniatures ou icônes
+    report_resource_cover: Ressources dont la miniature peut changer
+    report_publication_mismatch: Miniatures provenant d'objets numériques non publiés ou bloqués
+    report_accession_representatives: Entrées avec plus d'un exemplaire représentatif
+    scope: Services d'archives
+    scope_all: Tous les services d'archives
+    scope_repository: Ce service d'archives uniquement
+    _frontend:
+      intro: "À exécuter avant la mise à niveau vers v5. Chaque rapport liste les notices dont les miniatures ou icônes changent avec la mise à niveau vers v5 et pour lesquelles la mise à niveau ne peut pas décider à votre place. Téléchargez le CSV sous Files, marquez vos choix avec Y et importez-le avec « v5 Thumbnail Readiness : appliquer les modifications »."
+      readme: "Documentation (README, en anglais) : ce que liste chaque rapport et que faire"
+  v5_thumbnail_readiness_remediate_job:
+    _singular: "v5 Thumbnail Readiness : appliquer les modifications"
+    _plural: "v5 Thumbnail Readiness : appliquer les modifications"
+    file: CSV du rapport modifié
+    dry_run: Essai à blanc
+    _frontend:
+      intro: "Importez un CSV de « v5 Thumbnail Readiness : rapport » avec vos choix marqués Y. Les notices modifiées depuis le rapport sont ignorées. Commencez par un essai à blanc, qui n'écrit rien. Le CSV de résultat indique ce qui arriverait à chaque ligne."
+  job:
+    types:
+      v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness : rapport"
+      v5_thumbnail_readiness_remediate_job: "v5 Thumbnail Readiness : appliquer les modifications"

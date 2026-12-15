@@ -1,0 +1,8 @@
+<div class="form-group">
+  <label class="col-sm-3 control-label"><%= I18n.t("v5_thumbnail_readiness_report_job.report") %></label>
+  <div class="col-sm-9 controls label-only"><%= I18n.t("v5_thumbnail_readiness_report_job.report_#{job['report']}", :default => job['report']) %></div>
+</div>
+<div class="form-group">
+  <label class="col-sm-3 control-label"><%= I18n.t("v5_thumbnail_readiness_report_job.scope") %></label>
+  <div class="col-sm-9 controls label-only"><%= I18n.t("v5_thumbnail_readiness_report_job.scope_#{job['scope']}", :default => job['scope']) %></div>
+</div>

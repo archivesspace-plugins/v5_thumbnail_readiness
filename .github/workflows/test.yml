@@ -1,0 +1,40 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: ruby:3.3
+            gems: sequel:5.100.0 sqlite3 # # Sequel of 4.2.1, sqlite3 is used in unit testing, integration testing uses mysql
+          - image: jruby:9.2 # Ruby 2.5, the floor of ArchivesSpace 3.4.x
+            gems: sequel:5.9.0 jdbc-sqlite3 # Sequel of 3.4.0
+    steps:
+      - uses: actions/checkout@v7
+      - run: >
+          docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} sh -c
+          'gem install --no-document rspec ${{ matrix.gems }} && rspec test/unit'
+
+  releases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 3.4.1
+          - version: 3.5.1
+          - version: 4.0.0
+          - version: 4.2.1
+            v5_check: 1
+    steps:
+      - uses: actions/checkout@v7
+      - run: V5_CHECK=${{ matrix.v5_check || 0 }} test/releases/run.sh ${{ matrix.version }}
+      - if: always()
+        run: test/releases/run.sh down
