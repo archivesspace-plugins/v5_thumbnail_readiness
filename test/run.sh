@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Tests the plugin on ArchivesSpace releases: a fresh database per release, seeded and checked by check.rb.
+#   ./run.sh [VERSION...]   default: 3.4.1 3.5.1 4.0.0 4.2.1, then the v5 refusal on 5.0.0-RC1
+#                           (V5_CHECK=0 skips the v5 refusal)
+#   ./run.sh try VERSION    start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin)
+#   ./run.sh down           stop everything and delete the test data
+set -euo pipefail
+cd "$(dirname "$0")"
+
+DC=(docker compose)
+V5=5.0.0-RC1
+sql() { "${DC[@]}" exec -T db mysql -uroot -p123456 -N "$@" 2>/dev/null; }
+
+wait_for() { # url, label
+  printf 'Waiting for %s ' "$2"
+  local deadline=$((SECONDS + 1800))
+  until "${DC[@]}" exec -T app wget -q -O /dev/null "$1" 2>/dev/null; do
+    if [[ -z $("${DC[@]}" ps -q --status running app) ]]; then
+      echo " app stopped:"; "${DC[@]}" logs --tail 60 app; return 1
+    fi
+    if ((SECONDS > deadline)); then
+      echo " timed out:"; "${DC[@]}" logs --tail 60 app; return 1
+    fi
+    printf .; sleep 5
+  done
+  echo ' up'
+}
+
+# Starts the release with the plugin on database db_name (created empty unless keep=keep)
+start_version() {
+  local version=$1 db_name=$2 keep=${3:-}
+  "${DC[@]}" up -d db
+  until sql -e 'select 1' >/dev/null; do sleep 2; done
+  sql -e "GRANT ALL ON *.* TO 'as'@'%'"
+  [[ $keep == keep ]] || sql -e "DROP DATABASE IF EXISTS $db_name; CREATE DATABASE $db_name CHARACTER SET utf8mb4"
+  "${DC[@]}" rm -sf app solr >/dev/null 2>&1 || true
+  ASPACE_VERSION=$version DB_NAME=$db_name "${DC[@]}" up -d solr app
+  wait_for http://localhost:8089/ "ArchivesSpace $version"
+}
+
+ruby_check() { # script [env...]
+  docker run --rm --network host "${@:2}" -v "$PWD/$1:/$1:ro" ruby:3.3-alpine ruby "/$1"
+}
+
+case ${1:-} in
+  down)
+    "${DC[@]}" down -v
+    ;;
+  try)
+    [[ -n ${2:-} ]] || { echo "Usage: $0 try VERSION"; exit 1; }
+    start_version "$2" "try_${2//[.-]/_}"
+    wait_for http://localhost:8080/ "the staff interface"
+    echo "ArchivesSpace $2 with the plugin: http://localhost:8080 (admin / admin). Stop: $0 down"
+    ;;
+  *)
+    versions=("${@:-3.4.1 3.5.1 4.0.0 4.2.1}")
+    read -r -a versions <<< "${versions[*]}"
+    results=()
+    last=
+    for version in "${versions[@]}"; do
+      echo; echo "== ArchivesSpace $version"
+      db_name="v_${version//[.-]/_}"
+      if start_version "$version" "$db_name" && ruby_check check.rb; then
+        results+=("$version: passed"); last=$db_name
+      else
+        results+=("$version: FAILED")
+      fi
+    done
+
+    if [[ -n $last && ${V5_CHECK:-1} == 1 ]]; then
+      echo; echo "== $V5 on the $last database (upgraded): the plugin refuses"
+      if start_version "$V5" "$last" keep && ruby_check refusal.rb; then
+        results+=("$V5 refusal: passed")
+      else
+        results+=("$V5 refusal: FAILED")
+      fi
+    fi
+
+    "${DC[@]}" stop app solr >/dev/null 2>&1 || true
+    echo; printf '%s\n' "${results[@]}"
+    [[ "${results[*]}" != *FAILED* ]]
+    ;;
+esac

@@ -1,0 +1,43 @@
+# Test stack: ./run.sh, see README.md "Testing"
+# ArchivesSpace images are amd64 only: pinned so Apple silicon Macs run them emulated
+name: v5_thumbnail_readiness_test
+
+services:
+  db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --log_bin_trust_function_creators=1
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_USER: as
+      MYSQL_PASSWORD: as123
+    volumes:
+      - db:/var/lib/mysql
+
+  solr:
+    image: archivesspace/solr:${ASPACE_VERSION:-4.2.1}
+    platform: linux/amd64
+    command: solr-create -c archivesspace -d archivesspace
+
+  app:
+    image: archivesspace/archivesspace:${ASPACE_VERSION:-4.2.1}
+    platform: linux/amd64
+    ports:
+      - "${BACKEND_PORT:-8089}:8089"
+      - "${STAFF_PORT:-8080}:8080"
+      - "${PUBLIC_PORT:-8081}:8081"
+    volumes:
+      - ..:/archivesspace/plugins/v5_thumbnail_readiness:ro
+      - ./config.rb:/archivesspace/config/config.rb:ro
+    environment:
+      APPCONFIG_DB_URL: "jdbc:mysql://db:3306/${DB_NAME:-aspace}?useUnicode=true&characterEncoding=UTF-8&user=as&password=as123&useSSL=false&allowPublicKeyRetrieval=true"
+      APPCONFIG_SOLR_URL: http://solr:8983/solr/archivesspace
+      ASPACE_DB_MIGRATE: "true"
+      V5_THUMBNAIL_READINESS_BATCH_SIZE: "3"
+      APPCONFIG_FRONTEND_COOKIE_SECRET: secret
+      APPCONFIG_PUBLIC_COOKIE_SECRET: secret
+      APPCONFIG_PUBLIC_USER_SECRET: secret
+      APPCONFIG_SEARCH_USER_SECRET: secret
+      APPCONFIG_STAFF_USER_SECRET: secret
+
+volumes:
+  db:

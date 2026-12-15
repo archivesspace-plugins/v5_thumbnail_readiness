@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: ['ruby:3.3', 'jruby:9.2'] # jruby 9.2 = Ruby 2.5, the floor of ArchivesSpace 3.4.x
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
+
+  releases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 3.4.1
+          - version: 3.5.1
+          - version: 4.0.0
+          - version: 4.2.1
+            v5_check: 1
+    steps:
+      - uses: actions/checkout@v4
+      - run: V5_CHECK=${{ matrix.v5_check || 0 }} test/run.sh ${{ matrix.version }}
+      - if: always()
+        run: test/run.sh down
