@@ -23,7 +23,7 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
       log(remediation.summary.map { |status, n| "#{status}: #{n} rows" }.join(', '))
       remediation.warnings.each { |w| log("Warning: #{w}") }
       attach_result(rows, remediation.row_statuses)
-      log('Download the result CSV under Files (the second file; the first is the uploaded one).')
+      log('Download the result CSV under Files')
     end
 
     self.success!
