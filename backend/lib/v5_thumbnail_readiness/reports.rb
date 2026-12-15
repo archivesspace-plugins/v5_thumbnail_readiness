@@ -21,7 +21,7 @@ module V5ThumbnailReadiness
       RESOURCE_COVER => RECORD_COLUMNS + %w[cover_from_record_uri cover_digital_object_uri competing_record_uri
                                             would_185_remark],
       PUBLICATION_MISMATCH => RECORD_COLUMNS + %w[image_path digital_object_uri file_version_id file_uri
-                                                  hidden_record_uri hidden_record_type hidden_record_lock_version
+                                                  file_version_owner_lock_version hidden_record_uri hidden_record_type hidden_record_lock_version
                                                   hidden_record_published hidden_record_suppressed publish unsuppress
                                                   unpublish_file_version],
       ACCESSION_REPRESENTATIVES => RECORD_COLUMNS + INSTANCE_COLUMNS
@@ -108,6 +108,7 @@ module V5ThumbnailReadiness
             'digital_object_uri' => V5ThumbnailReadiness.digital_object_uri(digital_object),
             'file_version_id' => file_version.id.to_s,
             'file_uri' => short_uri(file_version.file_uri),
+            'file_version_owner_lock_version' => (component || digital_object).lock_version.to_s,
             'hidden_record_uri' => hidden_uri,
             'hidden_record_type' => hidden_type,
             'hidden_record_lock_version' => hidden.lock_version.to_s,

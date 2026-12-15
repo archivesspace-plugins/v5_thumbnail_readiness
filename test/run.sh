@@ -39,7 +39,7 @@ start_version() {
 }
 
 ruby_check() { # script [env...]
-  docker run --rm --network host "${@:2}" -v "$PWD/$1:/$1:ro" ruby:3.3-alpine ruby "/$1"
+  docker run --rm --network v5_thumbnail_readiness_test_default -e BACKEND_URL=http://app:8089 "${@:2}" -v "$PWD/$1:/$1:ro" ruby:3.3-alpine ruby "/$1"
 }
 
 case ${1:-} in

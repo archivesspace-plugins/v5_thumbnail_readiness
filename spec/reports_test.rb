@@ -116,6 +116,17 @@ class ReportsTest < Minitest::Test
     assert_equal ["/repositories/2/digital_object_components/#{child.id}", "/repositories/2/digital_object_components/#{parent.id}"], types
   end
 
+  def test_publication_mismatch_file_version_owner_lock_version
+    child = component([image], position: 0, publish: false)
+    child.lock_version = 7
+    record = ao([instance(digital_object([], components: [child], publish: false), rep: true)])
+    assert_equal %w[7 7], Reports.publication_mismatch(record, 'R').map { |r| r['file_version_owner_lock_version'] }
+
+    own = digital_object([image], suppressed: true)
+    own.lock_version = 4
+    assert_equal ['4'], Reports.publication_mismatch(ao([instance(own, rep: true)]), 'R').map { |r| r['file_version_owner_lock_version'] }
+  end
+
   def test_publication_mismatch_tree_cover
     res = resource
     cover = ao([instance(digital_object([image], publish: false), rep: true)])

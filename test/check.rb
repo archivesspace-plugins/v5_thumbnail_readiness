@@ -25,8 +25,13 @@ def check(label, ok, detail = nil)
   puts "#{ok ? 'PASS' : 'FAIL'} #{label}#{ok || detail.nil? ? '' : ": #{detail}"}"
 end
 
+def login(user, password)
+  @session = nil
+  @session = JSON.parse(Net::HTTP.post_form(URI("#{BACKEND}/users/#{user}/login"), password: password).body)['session']
+end
+
 @failures = 0
-@session = JSON.parse(Net::HTTP.post_form(URI("#{BACKEND}/users/admin/login"), password: 'admin').body)['session']
+login('admin', 'admin')
 puts "ArchivesSpace #{call(:Get, '/')['archivesSpaceVersion']}"
 check('job types registered', (%w[v5_thumbnail_readiness_report_job v5_thumbnail_readiness_remediate_job] - call(:Get, '/job_types').keys).empty?)
 
@@ -106,6 +111,8 @@ parent = component(mm_do, 'mm-parent', [], suppressed: true)
 U['mm-child'] = component(mm_do, 'mm-child', [img(16, rep: true)], parent: parent, publish: false)
 U['mm-parent'] = parent
 U['Mismatch component'] = ao(main, 'Mismatch component', [inst(mm_do, rep: true)])
+U['mm-unpub'] = dobj('mm-unpub', [img(17)], publish: false)
+U['Mismatch unpublish'] = ao(main, 'Mismatch unpublish', [inst(U['mm-unpub'], rep: true), inst(dobj('mm-unpub-2', [img(18)]))])
 
 U['Cover A'] = resource('Cover A', [inst(dobj('cover-a-own', [link(20)]))])
 ao(U['Cover A'], 'Cover A child', [inst(dobj('cover-a-child', [img(21)]), rep: true)])
@@ -203,20 +210,53 @@ status, log, = run_job('v5_thumbnail_readiness_remediate_job', {'dry_run' => tru
 check('cover: nothing to apply', status == 'failed' && log.include?('nothing to apply'), log)
 
 # Publication mismatch
+
+# A repository viewer, who does not see suppressed records or links
+viewers = call(:Get, "#{R}/groups?group_code=repository-viewers").first['uri']
+viewer = "viewer#{rand(1_000_000)}"
+viewer_password = rand(36**16).to_s(36)
+call(:Post, "/users?password=#{viewer_password}&groups[]=#{viewers}", 'username' => viewer, 'name' => viewer)
+login(viewer, viewer_password)
+viewer_links = ->(title) { call(:Get, U.fetch(title))['instances'].count { |i| i['digital_object'] } }
+links_before = viewer_links.('Mismatch older')
+login('admin', 'admin')
+
 rows, = report('publication_mismatch')
 hidden = by_record(rows).map { |title, list| [title, list.map { |r| [r['image_path'], TITLE[r['hidden_record_uri']] || r['hidden_record_type']] }] }.to_h
 check('mismatch: rows', hidden == {'Mismatch rep' => [%w[representative digital_object]], 'Mismatch older' => [%w[older digital_object]],
-                                   'Mismatch component' => [%w[representative mm-child], %w[representative mm-parent]]}, hidden.inspect)
+                                   'Mismatch component' => [%w[representative mm-child], %w[representative mm-parent]],
+                                   'Mismatch unpublish' => [%w[representative mm-unpub]]}, hidden.inspect)
+unpublish_row = rows.find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
 edit = rows.map(&:dup)
 edit.each do |r|
   r['publish'] = 'Y' if TITLE[r['record_uri']] == 'Mismatch rep' || TITLE[r['hidden_record_uri']] == 'mm-child'
   r['unsuppress'] = 'Y' if TITLE[r['record_uri']] == 'Mismatch older'
+  next unless TITLE[r['record_uri']] == 'Mismatch unpublish'
+
+  r['unpublish_file_version'] = 'Y'
+  r['file_version_id'] = rows.find { |o| TITLE[o['record_uri']] == 'Mismatch rep' }['file_version_id'] # another digital object's
 end
 result, log = remediate(edit, dry_run: false)
 mm_rep_do = call(:Get, U['Mismatch rep'])['instances'].first['digital_object']['ref']
 check('mismatch: digital object published', call(:Get, mm_rep_do)['publish'] == true)
 older_do = call(:Get, U['Mismatch older'])['instances'].first['digital_object']['ref']
 check('mismatch: digital object unsuppressed', call(:Get, older_do)['suppressed'] == false)
+login(viewer, viewer_password)
+links_after = viewer_links.('Mismatch older')
+login('admin', 'admin')
+check('mismatch: instance link unsuppressed for viewers', [links_before, links_after] == [1, 2], [links_before, links_after].inspect)
+wrong = result.find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
+check('mismatch: file version of another digital object rejected', wrong['result'] == 'error' && wrong['message'].include?('does not belong'), wrong.inspect)
+check('mismatch: that file version still published', call(:Get, mm_rep_do)['file_versions'].first['publish'] == true)
+
+unpub_do = call(:Get, U['mm-unpub'])
+call(:Post, U['mm-unpub'], unpub_do.merge('title' => 'mm-unpub edited')) # changed after the report: new file version ids
+stale = unpublish_row.merge('unpublish_file_version' => 'Y')
+result, = remediate([stale], dry_run: false)
+check('mismatch: unpublish not applied when the digital object changed', result.first['result'] == 'error' && result.first['message'].include?('run the report again'), result.first.inspect)
+fresh = report('publication_mismatch')[0].find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
+result, = remediate([fresh.merge('unpublish_file_version' => 'Y')], dry_run: false)
+check('mismatch: file version unpublished', result.first['result'] == 'changed' && call(:Get, U['mm-unpub'])['file_versions'].first['publish'] == false, result.first.inspect)
 check('mismatch: component published, parent left suppressed', call(:Get, U['mm-child'])['publish'] == true && call(:Get, U['mm-parent'])['suppressed'] == true)
 check('mismatch: warning for the component image', log.include?("Warning: #{U['Mismatch component']}"), log)
 again, = report('publication_mismatch')

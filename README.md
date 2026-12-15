@@ -89,7 +89,12 @@ image's chain: the digital object, and for an image from a component, the compon
 
 Editable: `publish`, `unsuppress` (that row's digital object or component), `unpublish_file_version`
 (the file version shown, to stop showing the image now too). Only what you mark changes: publishing a
-component does not publish its parents. When a marked image would still not show in v5, the log says so.
+component does not publish its parents. Suppressing a digital object in the staff interface also
+suppressed its links from records, so unsuppressing it here unsuppresses those links too, except from
+records that are suppressed themselves. Its components stay as they are; when the image comes from a
+component, that component and its parents have rows of their own. When a marked image would still not show in v5, the log says so.
+A file version is unpublished only if it still belongs to the row's digital object and that digital
+object (or component) is unchanged since the report.
 
 ### Accessions with more than one representative instance
 

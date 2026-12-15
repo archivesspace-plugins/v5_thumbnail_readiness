@@ -22,6 +22,7 @@ module V5ThumbnailReadiness
       @results = []
       @changed_uris = []
       @warnings = []
+      @bumps = Hash.new(0)
     end
 
     def report
@@ -136,7 +137,7 @@ module V5ThumbnailReadiness
       end
 
       rows.select { |_, row| yes?(row['unpublish_file_version']) }.group_by { |_, row| row['file_version_id'] }.each do |id, group|
-        transaction(group) { unpublish_file_version(Integer(id), group.first[1]) }
+        transaction(group) { unpublish_file_version(Integer(id), group.map { |_, row| row }) }
       end
 
       warn_still_hidden(rows)
@@ -157,28 +158,53 @@ module V5ThumbnailReadiness
       return [:unchanged, 'already published and unsuppressed'] if changes.empty?
 
       lock!(table, id, row['hidden_record_lock_version'])
+      links = changes.key?(:suppressed) && table == :digital_object ? suppressed_links(id) : []
       done = changes.keys.map { |k| k == :publish ? 'published' : 'unsuppressed' }.join(' and ')
+      done += " with #{links.length} instance link#{links.length == 1 ? '' : 's'}" unless links.empty?
       return [:changed, "would be #{done}"] if @dry_run
 
       @db[table].where(:id => id).update(changes)
+      @db[:instance_do_link_rlshp].where(:id => links).update(:suppressed => 0, :system_mtime => now) unless links.empty?
       touch_digital_record(table, id)
       [:changed, done]
     end
 
-    def unpublish_file_version(id, row)
+    # Suppressing a digital object suppressed its instance links too; those of records that are not
+    # suppressed themselves are unsuppressed with it
+    def suppressed_links(digital_object_id)
+      @db[:instance_do_link_rlshp].join(:instance, :id => :instance_id)
+        .where(Sequel.qualify(:instance_do_link_rlshp, :digital_object_id) => digital_object_id,
+               Sequel.qualify(:instance_do_link_rlshp, :suppressed) => 1)
+        .select(Sequel.qualify(:instance_do_link_rlshp, :id), :resource_id, :archival_object_id, :accession_id).all
+        .reject { |link| owner_suppressed?(link) }.map { |link| link[:id] }
+    end
+
+    def owner_suppressed?(link)
+      %i[resource archival_object accession].any? do |t|
+        link[:"#{t}_id"] && @db[t].where(:id => link[:"#{t}_id"]).get(:suppressed) == 1
+      end
+    end
+
+    # The file version must still belong to the row's digital object or one of its components, and its
+    # owner must be unchanged since the report
+    def unpublish_file_version(id, rows)
+      reported = rows.map { |row| row.values_at('digital_object_uri', 'file_version_owner_lock_version') }.uniq
+      return [:error, "file version #{id}: rows disagree on digital_object_uri or file_version_owner_lock_version"] unless reported.length == 1
+
+      do_uri, owner_lock_version = reported.first
       fv = @db[:file_version].where(:id => id).select(:publish, :digital_object_id, :digital_object_component_id).first
-      return [:error, "file version #{id} no longer exists"] unless fv
+      return [:error, "file version #{id} no longer exists (saving its digital object replaces file versions): run the report again"] unless fv
+
+      owner_table, owner_id = fv[:digital_object_component_id] ? [:digital_object_component, fv[:digital_object_component_id]] : [:digital_object, fv[:digital_object_id]]
+      do_id = owner_table == :digital_object ? owner_id : @db[:digital_object_component].where(:id => owner_id).get(:root_record_id)
+      return [:error, "file version #{id} does not belong to #{do_uri}"] unless do_id == id_from_uri(do_uri, :digital_object)
       return [:unchanged, "file version #{id} already unpublished"] unless fv[:publish] == 1
+
+      lock!(owner_table, owner_id, owner_lock_version)
       return [:changed, "file version #{id} would be unpublished"] if @dry_run
 
       @db[:file_version].where(:id => id).update(:publish => 0)
-      if fv[:digital_object_component_id]
-        bump(:digital_object_component, fv[:digital_object_component_id])
-        touch_digital_record(:digital_object_component, fv[:digital_object_component_id])
-      else
-        bump(:digital_object, fv[:digital_object_id])
-        touch_digital_record(:digital_object, fv[:digital_object_id])
-      end
+      touch_digital_record(owner_table, owner_id)
       [:changed, "file version #{id} unpublished"]
     end
 
@@ -207,10 +233,12 @@ module V5ThumbnailReadiness
     # Dry runs and records that are not changed roll back
     def transaction(rows)
       outcome = nil
+      @pending_bumps = []
       @db.transaction(:savepoint => true) do
         outcome = yield
         raise Sequel::Rollback if @dry_run || outcome.first != :changed
       end
+      @pending_bumps.each { |key| @bumps[key] += 1 } if outcome.first == :changed && !@dry_run
       status = outcome[0] == :changed && @dry_run ? 'would change' : outcome[0].to_s
       result(rows, status, outcome[1])
     rescue LockError => e
@@ -221,17 +249,16 @@ module V5ThumbnailReadiness
 
     class LockError < StandardError; end
 
-    # Fails unless the lock version is the one in the report; bumps it
+    # Fails unless the lock version is the one in the report, plus this run's own earlier changes (a digital
+    # object published here, then one of its file versions unpublished); bumps it
     def lock!(table, id, expected)
-      updated = @db[table].where(:id => id, :lock_version => Integer(expected))
+      expected = Integer(expected) + @bumps[[table, id]]
+      updated = @db[table].where(:id => id, :lock_version => expected)
                   .update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now, :user_mtime => now,
                           :last_modified_by => @username)
-      raise LockError, 'record changed since the report (lock version)' unless updated == 1
-    end
+      raise LockError, "#{uri_for(table, id)} changed since the report (lock version)" unless updated == 1
 
-    def bump(table, id)
-      @db[table].where(:id => id).update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now,
-                                         :user_mtime => now, :last_modified_by => @username)
+      @pending_bumps << [table, id]
     end
 
     # Reindex the record, and for an archival object its resource (its cover may come from the tree)
@@ -263,10 +290,13 @@ module V5ThumbnailReadiness
     end
 
     def id_from_uri(uri, table)
-      match = %r{\A/repositories/\d+/#{table}s/(\d+)\z}.match(uri.to_s)
+      match = %r{\A/repositories/(\d+)/#{table}s/(\d+)\z}.match(uri.to_s)
       raise ArgumentError, "not a #{table} URI: #{uri}" unless match
 
-      Integer(match[1])
+      id = Integer(match[2])
+      raise ArgumentError, "#{uri} not found in repository #{match[1]}" unless @db[table].where(:id => id).get(:repo_id) == Integer(match[1])
+
+      id
     end
 
     def now
