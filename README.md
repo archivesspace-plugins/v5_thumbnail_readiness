@@ -44,7 +44,7 @@ writes nothing, and its result CSV (the second file under Files) says for each r
 changed, left unchanged, skipped or rejected, and why. Then run it again without Dry run.
 
 - A record edited since the report is skipped (its lock version changed). Run the report again for it.
-- Rows without `Y` change nothing. Extra columns you add are ignored; do not change the others.
+- Rows without `Y` change nothing and may be deleted. Extra columns you add are ignored; do not change the others.
 - Changed records are reindexed. Every change is plain database writes to the flags shown in the
   report, so the records' other data and their instance ids stay as they are.
 - Back up the database first, as for any batch change.
@@ -103,7 +103,9 @@ Possible only through the API. The upgrade keeps the first; to keep another, put
 
 ## Testing
 
-`spec/`: the rules, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+):
+`spec/`: the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+). The changes run
+against an in-memory SQLite database and are skipped without the `sequel` and `sqlite3` gems (`jdbc-sqlite3`
+on JRuby):
 
     ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
 

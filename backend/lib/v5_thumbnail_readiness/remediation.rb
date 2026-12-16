@@ -93,9 +93,11 @@ module V5ThumbnailReadiness
                             Sequel.qualify(:instance_do_link_rlshp, :digital_object_id)).all
       by_key = keyed_instances(instances)
 
+      # Only instances with a row are compared: rows may be deleted, and the lock version catches edits
+      present = rows.map { |_, row| instance_key(row) }
       reported = rows.select { |_, row| yes?(row['current_representative']) }.map { |_, row| instance_key(row) }.sort
       current = by_key.select { |_, i| i[:is_representative] == 1 }.keys.sort
-      return [:skipped, 'representative instances changed since the report'] unless reported == current
+      return [:skipped, 'representative instances changed since the report'] unless reported == (current & present).sort
 
       target = by_key[instance_key(chosen)]
       return [:error, "no instance #{instance_key(chosen)} on the record"] unless target

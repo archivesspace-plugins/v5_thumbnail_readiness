@@ -199,6 +199,9 @@ check('multiple: C1 flag moved', reps('C1 data') == ['', 'Y'], reps('C1 data').i
 check('multiple: C3 skipped (lock version)', reps('C3 link') == ['Y', ''] && result.any? { |r| r['result'] == 'skipped' && r['message'].include?('lock version') })
 again, = report('multiple_thumbnails')
 check('multiple: fixed records gone from the report', (by_record(again).keys & ['Multi A', 'C1 data']).empty?, by_record(again).keys.inspect)
+only_y = again.select { |r| TITLE[r['record_uri']] == 'C4 unpublished' }.last.merge('make_representative' => 'Y') # the current representative's row deleted
+result, = remediate([only_y], dry_run: false)
+check('multiple: deleted rows are fine', reps('C4 unpublished') == ['', 'Y'] && result.first['message'].include?('instead of'), [reps('C4 unpublished'), result.first].inspect)
 
 # Resource cover
 rows, = report('resource_cover')

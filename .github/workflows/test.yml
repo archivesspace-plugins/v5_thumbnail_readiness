@@ -10,10 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        image: ['ruby:3.3', 'jruby:9.2'] # jruby 9.2 = Ruby 2.5, the floor of ArchivesSpace 3.4.x
+        include:
+          - image: ruby:3.3
+            gems: sequel:5.100.0 sqlite3 # Sequel of 4.2.1
+          - image: jruby:9.2 # Ruby 2.5, the floor of ArchivesSpace 3.4.x
+            gems: sequel:5.9.0 jdbc-sqlite3 # Sequel of 3.4.0
     steps:
       - uses: actions/checkout@v7
-      - run: docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
+      - run: >
+          docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} sh -c
+          'gem install --no-document ${{ matrix.gems }} && ruby -Ispec -e "Dir[\"spec/*_test.rb\"].each { |f| require \"./#{f}\" }"'
 
   releases:
     runs-on: ubuntu-latest

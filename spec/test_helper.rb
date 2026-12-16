@@ -1,4 +1,4 @@
-# Unit tests of the rules, without ArchivesSpace: ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
+# Unit tests without ArchivesSpace: ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
 require 'minitest/autorun'
 require_relative '../backend/lib/v5_thumbnail_readiness/reports'
 require_relative '../backend/lib/v5_thumbnail_readiness/csv_file'
