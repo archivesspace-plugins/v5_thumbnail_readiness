@@ -131,6 +131,47 @@ class RemediationTest < Minitest::Test
     assert_equal ['error', 'more than one Y in make_representative'], statuses(result).first
   end
 
+  # Accession representatives
+
+  def accession_rows(currents, chosen)
+    acc = @db[:accession].insert(repo_id: 2, lock_version: 3)
+    dos = currents.map do |current|
+      do_id = digital_object
+      id = @db[:instance].insert(accession_id: acc, is_representative: current ? 1 : nil)
+      @db[:instance_do_link_rlshp].insert(instance_id: id, digital_object_id: do_id)
+      do_id
+    end
+    rows = dos.each_with_index.map do |do_id, n|
+      multiple_row(do_id, current: currents[n], choose: chosen.include?(n), record_uri: "/repositories/2/accessions/#{acc}", lock_version: 3)
+        .merge('report' => Reports::ACCESSION_REPRESENTATIVES, 'case' => '', 'record_type' => 'accession')
+    end
+    [acc, rows]
+  end
+
+  def accession_representatives(acc)
+    @db[:instance].where(accession_id: acc).order(:id).select_map(:is_representative)
+  end
+
+  def test_accession_keeps_only_the_chosen_representative
+    acc, rows = accession_rows([true, true, false], [1])
+    result = apply(rows)
+    assert_equal 'changed', statuses(result).first.first
+    assert_equal [nil, 1, nil], accession_representatives(acc)
+    assert_equal 4, @db[:accession].where(id: acc).get(:lock_version)
+  end
+
+  def test_accession_left_with_two_representatives_is_an_error
+    acc, rows = accession_rows([true, true, false], [0, 1])
+    assert_equal ['error', 'more than one Y in make_representative'], statuses(apply(rows)).first
+    assert_equal [1, 1, nil], accession_representatives(acc)
+  end
+
+  def test_accession_rows_are_refused_in_the_multiple_thumbnails_report
+    _, rows = accession_rows([true, true], [1])
+    rows = rows.map { |r| r.merge('report' => Reports::MULTIPLE_THUMBNAILS) }
+    assert_equal 'error', statuses(apply(rows)).first.first
+  end
+
   # Publication mismatch
 
   def mismatch_row(hidden_do, fv_id, marks = {}, owner_lock_version: 1)

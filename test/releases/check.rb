@@ -37,7 +37,8 @@ check('job types registered', (%w[v5_thumbnail_readiness_report_job v5_thumbnail
 
 # --- Seed
 
-repo = call(:Post, '/repositories', repo_code: "V5TR#{rand(100_000)}", name: 'v5 thumbnail readiness test')['id']
+CODE = "V5TR#{rand(100_000)}".freeze
+repo = call(:Post, '/repositories', repo_code: CODE, name: 'v5 thumbnail readiness test')['id']
 R = "/repositories/#{repo}".freeze
 
 def fv(uri, show: 'embed', publish: true, rep: false, use: nil)
@@ -55,8 +56,8 @@ end
 
 DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='.freeze
 
-def dobj(title, file_versions = [], publish: true, suppressed: false)
-  uri = call(:Post, "#{R}/digital_objects", 'title' => title, 'digital_object_id' => "#{title}-#{rand(1_000_000)}",
+def dobj(title, file_versions = [], publish: true, suppressed: false, repo: R)
+  uri = call(:Post, "#{repo}/digital_objects", 'title' => title, 'digital_object_id' => "#{title}-#{rand(1_000_000)}",
                                              'publish' => publish, 'file_versions' => file_versions)['uri']
   call(:Post, "#{uri}/suppressed?suppressed=true") if suppressed
   uri
@@ -74,8 +75,8 @@ def inst(do_uri, rep: false)
   {'instance_type' => 'digital_object', 'digital_object' => {'ref' => do_uri}, 'is_representative' => rep}
 end
 
-def resource(title, instances = [])
-  call(:Post, "#{R}/resources", 'title' => title, 'id_0' => "#{title}-#{rand(1_000_000)}", 'level' => 'collection',
+def resource(title, instances = [], repo: R)
+  call(:Post, "#{repo}/resources", 'title' => title, 'id_0' => "#{title}-#{rand(1_000_000)}", 'level' => 'collection',
                                  'publish' => true, 'instances' => instances,
                                  'dates' => [{'date_type' => 'single', 'label' => 'creation', 'expression' => '2000'}],
                                  'extents' => [{'portion' => 'whole', 'number' => '1', 'extent_type' => 'linear_feet'}],
@@ -83,10 +84,10 @@ def resource(title, instances = [])
                                  'finding_aid_language' => 'eng', 'finding_aid_script' => 'Latn')['uri']
 end
 
-def ao(resource_uri, title, instances = [], parent: nil)
+def ao(resource_uri, title, instances = [], parent: nil, repo: R)
   json = {'title' => title, 'level' => 'file', 'publish' => true, 'resource' => {'ref' => resource_uri}, 'instances' => instances}
   json['parent'] = {'ref' => parent} if parent
-  call(:Post, "#{R}/archival_objects", json)['uri']
+  call(:Post, "#{repo}/archival_objects", json)['uri']
 end
 
 def accession(title, instances)
@@ -125,6 +126,13 @@ ao(U['Cover Earlier'], 'Earlier cover', [inst(dobj('earlier-cover', [img(25)]), 
 U['Two reps'] = accession('Two reps', [inst(dobj('acc-1', [img(30)]), rep: true), inst(dobj('acc-2', [img(31)]), rep: true),
                                        inst(dobj('acc-3', [img(32)]))])
 U['One rep'] = accession('One rep', [inst(dobj('acc-4', [img(33)]), rep: true), inst(dobj('acc-5', [img(34)]))])
+U['Mismatch accession'] = accession('Mismatch accession', [inst(dobj('mm-acc', [img(35)], publish: false), rep: true)])
+
+# A second repository, for the all repositories scope
+CODE2 = "V5TR2#{rand(100_000)}".freeze
+R2 = "/repositories/#{call(:Post, '/repositories', repo_code: CODE2, name: 'v5 thumbnail readiness test 2')['id']}".freeze
+other = resource('Other collection', repo: R2)
+U['Other repo'] = ao(other, 'Other repo', [inst(dobj('other-1', [img(40)], repo: R2)), inst(dobj('other-2', [img(41)], repo: R2))], repo: R2)
 TITLE = U.invert
 
 # --- Jobs
@@ -152,11 +160,11 @@ def run_job(type, fields, csv: nil)
   [status, log, out]
 end
 
-def report(name)
-  status, log, out = run_job('v5_thumbnail_readiness_report_job', {'report' => name, 'scope' => 'repository'})
+def report(name, scope: 'repository')
+  status, log, out = run_job('v5_thumbnail_readiness_report_job', {'report' => name, 'scope' => scope})
   check("#{name}: completed", status == 'completed', log)
   rows = CSV.parse(out.to_s, headers: true).map(&:to_h)
-  [rows, out]
+  [rows, out, log]
 end
 
 def by_record(rows)
@@ -185,17 +193,23 @@ choose = ->(title, n) { edit.select { |r| TITLE[r['record_uri']] == title }[n]['
 choose.('Multi A', 1)
 choose.('C1 data', 1)
 choose.('C3 link', 1)
+choose.('=Formula', 0)
+choose.('=Formula', 1) # two Y on one record
 edit.each { |r| r['title'] = "'#{r['title']}" if r['title'].start_with?('=') } # as a spreadsheet saves it
 call(:Post, U['C3 link'], call(:Get, U['C3 link']).merge('title' => 'C3 link edited')) # changed after the report
 
 result, = remediate(edit, dry_run: true)
 statuses = by_record(result).map { |title, list| [title, list.map { |r| r['result'] }.uniq.join] }.to_h
 check('multiple dry run: statuses', statuses.values_at('Multi A', 'C1 data', 'C3 link', 'C4 unpublished') == ['would change', 'would change', 'skipped', 'unchanged'], statuses.inspect)
+check('multiple dry run: two Y on one record is an error', statuses['=Formula'] == 'error', statuses.inspect)
 check('multiple dry run: nothing written', reps('Multi A') == ['', ''] && reps('C1 data') == ['Y', ''])
 
 result, = remediate(edit, dry_run: false)
 check('multiple: Multi A second instance representative', reps('Multi A') == ['', 'Y'], reps('Multi A').inspect)
 check('multiple: C1 flag moved', reps('C1 data') == ['', 'Y'], reps('C1 data').inspect)
+check('multiple: two Y on one record changes nothing', reps('=Formula') == ['', ''] &&
+      result.select { |r| TITLE[r['record_uri']] == '=Formula' }.all? { |r| r['result'] == 'error' && r['message'].include?('more than one Y') },
+      [reps('=Formula'), result.select { |r| TITLE[r['record_uri']] == '=Formula' }].inspect)
 check('multiple: C3 skipped (lock version)', reps('C3 link') == ['Y', ''] && result.any? { |r| r['result'] == 'skipped' && r['message'].include?('lock version') })
 again, = report('multiple_thumbnails')
 check('multiple: fixed records gone from the report', (by_record(again).keys & ['Multi A', 'C1 data']).empty?, by_record(again).keys.inspect)
@@ -228,11 +242,12 @@ rows, = report('publication_mismatch')
 hidden = by_record(rows).map { |title, list| [title, list.map { |r| [r['image_path'], TITLE[r['hidden_record_uri']] || r['hidden_record_type']] }] }.to_h
 check('mismatch: rows', hidden == {'Mismatch rep' => [%w[representative digital_object]], 'Mismatch older' => [%w[older digital_object]],
                                    'Mismatch component' => [%w[representative mm-child], %w[representative mm-parent]],
-                                   'Mismatch unpublish' => [%w[representative mm-unpub]]}, hidden.inspect)
+                                   'Mismatch unpublish' => [%w[representative mm-unpub]],
+                                   'Mismatch accession' => [%w[representative digital_object]]}, hidden.inspect)
 unpublish_row = rows.find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
 edit = rows.map(&:dup)
 edit.each do |r|
-  r['publish'] = 'Y' if TITLE[r['record_uri']] == 'Mismatch rep' || TITLE[r['hidden_record_uri']] == 'mm-child'
+  r['publish'] = 'Y' if ['Mismatch rep', 'Mismatch accession'].include?(TITLE[r['record_uri']]) || TITLE[r['hidden_record_uri']] == 'mm-child'
   r['unsuppress'] = 'Y' if TITLE[r['record_uri']] == 'Mismatch older'
   next unless TITLE[r['record_uri']] == 'Mismatch unpublish'
 
@@ -242,6 +257,7 @@ end
 result, log = remediate(edit, dry_run: false)
 mm_rep_do = call(:Get, U['Mismatch rep'])['instances'].first['digital_object']['ref']
 check('mismatch: digital object published', call(:Get, mm_rep_do)['publish'] == true)
+check('mismatch: digital object of the accession published', call(:Get, call(:Get, U['Mismatch accession'])['instances'].first['digital_object']['ref'])['publish'] == true)
 older_do = call(:Get, U['Mismatch older'])['instances'].first['digital_object']['ref']
 check('mismatch: digital object unsuppressed', call(:Get, older_do)['suppressed'] == false)
 login(viewer, viewer_password)
@@ -268,12 +284,24 @@ check('mismatch: only the parent left', by_record(again).keys == ['Mismatch comp
 # Accession representatives
 rows, = report('accession_representatives')
 check('accessions: rows', by_record(rows).keys == ['Two reps'] && rows.map { |r| r['current_representative'] } == ['Y', 'Y', ''])
+two = rows.map(&:dup)
+two[0]['make_representative'] = two[1]['make_representative'] = 'Y' # both left representative
+result, = remediate(two, dry_run: false)
+check('accessions: two representatives left is an error', reps('Two reps') == ['Y', 'Y', ''] &&
+      result.all? { |r| r['result'] == 'error' && r['message'].include?('more than one Y') }, [reps('Two reps'), result].inspect)
 edit = rows.map(&:dup)
 edit[1]['make_representative'] = 'Y'
 remediate(edit, dry_run: false)
 check('accessions: one representative left', reps('Two reps') == ['', 'Y', ''], reps('Two reps').inspect)
 again, = report('accession_representatives')
 check('accessions: none left', again.empty?)
+
+# All repositories
+rows, _, log = report('multiple_thumbnails', scope: 'all')
+check('all repositories: both repositories in the log', [CODE, CODE2].all? { |c| log[/repositories: .*\b#{c}\b/] }, log)
+check('all repositories: records of both', (['=Formula', 'Other repo'] - by_record(rows).keys).empty?, by_record(rows).keys.inspect)
+rows, = report('multiple_thumbnails')
+check('one repository: the other left out', !by_record(rows).key?('Other repo'), by_record(rows).keys.inspect)
 
 puts @failures.zero? ? 'ALL PASSED' : "#{@failures} FAILED"
 exit(@failures.zero? ? 0 : 1)
