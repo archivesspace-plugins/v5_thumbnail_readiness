@@ -109,12 +109,14 @@ on JRuby):
 
     ruby -Itest/unit -e 'Dir["test/unit/*_test.rb"].each { |f| require "./#{f}" }'
 
-`test/releases/run.sh`: Docker. Seeds the cases of the specification through the API of each release, runs both
-jobs and checks the CSVs and records, then checks that the jobs refuse a database upgraded by v5.
+`test/releases/run.sh`: Docker. Seeds the cases of the specification (`seed.rb`) through the API of each
+release, runs both jobs and checks the CSVs and records, then checks that the jobs refuse a database
+upgraded by v5.
 
     test/releases/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
     test/releases/run.sh 4.2.1            # one release
     test/releases/run.sh try 4.2.1        # leave it running: http://localhost:8080, admin / admin
+    test/releases/run.sh try 4.2.1 --seed # the same, with the records of the specification, to test by hand
     test/releases/run.sh down             # remove containers and data
 
 Specification: ANW-3070.

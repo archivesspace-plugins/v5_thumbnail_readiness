@@ -2,7 +2,9 @@
 # Tests the plugin on ArchivesSpace releases: a fresh database per release, seeded and checked by check.rb.
 #   ./run.sh [VERSION...]   default: 3.4.1 3.5.1 4.0.0 4.2.1, then the v5 refusal on 5.0.0-RC1
 #                           (V5_CHECK=0 skips the v5 refusal)
-#   ./run.sh try VERSION    start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin)
+#   ./run.sh try VERSION [--seed]
+#                           start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin);
+#                           --seed adds the records of seed.rb, the cases of the specification
 #   ./run.sh down           stop everything and delete the test data
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -39,7 +41,7 @@ start_version() {
 }
 
 ruby_check() { # script [env...]
-  docker run --rm --network v5_thumbnail_readiness_test_default -e BACKEND_URL=http://app:8089 "${@:2}" -v "$PWD/$1:/$1:ro" ruby:3.3-alpine ruby "/$1"
+  docker run --rm --network v5_thumbnail_readiness_test_default -e BACKEND_URL=http://app:8089 "${@:2}" -v "$PWD:/t:ro" ruby:3.3-alpine ruby "/t/$1"
 }
 
 case ${1:-} in
@@ -47,9 +49,10 @@ case ${1:-} in
     "${DC[@]}" down -v
     ;;
   try)
-    [[ -n ${2:-} ]] || { echo "Usage: $0 try VERSION"; exit 1; }
+    [[ -n ${2:-} && ${3:---seed} == --seed ]] || { echo "Usage: $0 try VERSION [--seed]"; exit 1; }
     start_version "$2" "try_${2//[.-]/_}"
     wait_for http://localhost:8080/ "the staff interface"
+    [[ -z ${3:-} ]] || ruby_check seed.rb
     echo "ArchivesSpace $2 with the plugin: http://localhost:8080 (admin / admin). Stop: $0 down"
     ;;
   *)
