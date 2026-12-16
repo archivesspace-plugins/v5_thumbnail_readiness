@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: >
           docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} sh -c
-          'gem install --no-document ${{ matrix.gems }} && ruby -Ispec -e "Dir[\"spec/*_test.rb\"].each { |f| require \"./#{f}\" }"'
+          'gem install --no-document ${{ matrix.gems }} && ruby -Itest/unit -e "Dir[\"test/unit/*_test.rb\"].each { |f| require \"./#{f}\" }"'
 
   releases:
     runs-on: ubuntu-latest
@@ -35,6 +35,6 @@ jobs:
             v5_check: 1
     steps:
       - uses: actions/checkout@v7
-      - run: V5_CHECK=${{ matrix.v5_check || 0 }} test/run.sh ${{ matrix.version }}
+      - run: V5_CHECK=${{ matrix.v5_check || 0 }} test/releases/run.sh ${{ matrix.version }}
       - if: always()
-        run: test/run.sh down
+        run: test/releases/run.sh down

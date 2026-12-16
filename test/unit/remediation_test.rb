@@ -9,7 +9,7 @@ rescue LoadError, Sequel::AdapterNotFound, Sequel::DatabaseConnectionError => e
   return
 end
 require_relative 'test_helper'
-require_relative '../backend/lib/v5_thumbnail_readiness/remediation'
+require_relative '../../backend/lib/v5_thumbnail_readiness/remediation'
 
 class RemediationTest < Minitest::Test
   Reports = V5ThumbnailReadiness::Reports

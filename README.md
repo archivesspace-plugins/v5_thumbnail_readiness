@@ -103,18 +103,18 @@ Possible only through the API. The upgrade keeps the first; to keep another, put
 
 ## Testing
 
-`spec/`: the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+). The changes run
+`test/unit/`: the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+). The changes run
 against an in-memory SQLite database and are skipped without the `sequel` and `sqlite3` gems (`jdbc-sqlite3`
 on JRuby):
 
-    ruby -Ispec -e 'Dir["spec/*_test.rb"].each { |f| require "./#{f}" }'
+    ruby -Itest/unit -e 'Dir["test/unit/*_test.rb"].each { |f| require "./#{f}" }'
 
-`test/run.sh`: Docker. Seeds the cases of the specification through the API of each release, runs both
+`test/releases/run.sh`: Docker. Seeds the cases of the specification through the API of each release, runs both
 jobs and checks the CSVs and records, then checks that the jobs refuse a database upgraded by v5.
 
-    test/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
-    test/run.sh 4.2.1            # one release
-    test/run.sh try 4.2.1        # leave it running: http://localhost:8080, admin / admin
-    test/run.sh down             # remove containers and data
+    test/releases/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
+    test/releases/run.sh 4.2.1            # one release
+    test/releases/run.sh try 4.2.1        # leave it running: http://localhost:8080, admin / admin
+    test/releases/run.sh down             # remove containers and data
 
 Specification: ANW-3070.
