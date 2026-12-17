@@ -108,13 +108,21 @@ U['Mismatch component'] = ao(main, 'Mismatch component', [inst(mm_do, rep: true)
 U['mm-unpub'] = dobj('mm-unpub', [img(17)], publish: false)
 U['Mismatch unpublish'] = ao(main, 'Mismatch unpublish', [inst(U['mm-unpub'], rep: true), inst(dobj('mm-unpub-2', [img(18)]))])
 
-U['Cover A'] = resource('Cover A', [inst(dobj('cover-a-own', [link(20)]))])
+U['Cover A'] = resource('Cover A', [inst(dobj('cover-a-own', [img(20)]))])
 ao(U['Cover A'], 'Cover A child', [inst(dobj('cover-a-child', [img(21)]), rep: true)])
 U['Cover B'] = resource('Cover B', [inst(dobj('cover-b-own', [fv(DATA)]), rep: true), inst(dobj('cover-b-other', [img(22)]))])
 ao(U['Cover B'], 'Cover B child', [inst(dobj('cover-b-child', [img(23)]), rep: true)])
 U['Cover Earlier'] = resource('Cover Earlier')
 ao(U['Cover Earlier'], 'Earlier single', [inst(dobj('earlier', [img(24)]))])
 ao(U['Cover Earlier'], 'Earlier cover', [inst(dobj('earlier-cover', [img(25)]), rep: true)])
+# Not listed: v5 skips an instance that only gives a link and keeps the tree image
+U['Cover icon'] = resource('Cover icon', [inst(dobj('cover-icon-own', [link(26)]))])
+ao(U['Cover icon'], 'Cover icon child', [inst(dobj('cover-icon-child', [img(27)]), rep: true)])
+U['Cover B link'] = resource('Cover B link', [inst(dobj('cover-b-link-own', [link(28)]), rep: true)])
+ao(U['Cover B link'], 'Cover B link child', [inst(dobj('cover-b-link-child', [img(29)]), rep: true)])
+U['Earlier icon'] = resource('Earlier icon')
+ao(U['Earlier icon'], 'Earlier icon single', [inst(dobj('earlier-icon', [link(36)]))])
+ao(U['Earlier icon'], 'Earlier icon cover', [inst(dobj('earlier-icon-cover', [img(37)]), rep: true)])
 
 U['Two reps'] = accession('Two reps', [inst(dobj('acc-1', [img(30)]), rep: true), inst(dobj('acc-2', [img(31)]), rep: true),
                                        inst(dobj('acc-3', [img(32)]))])

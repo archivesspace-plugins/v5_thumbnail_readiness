@@ -10,9 +10,9 @@ module Builders
     @next_id = (@next_id || 0) + 1
   end
 
-  def fv(uri, show: 'embed', publish: 1, rep: false, use: nil)
+  def fv(uri, show: 'embed', publish: 1, rep: false, use: nil, format: nil)
     FileVersion.new(id: next_id, file_uri: uri, publish: publish, is_representative: rep, use_statement: use,
-                    xlink_show: show)
+                    xlink_show: show, file_format_name: format)
   end
 
   def image(publish: 1, rep: false)
@@ -41,9 +41,9 @@ module Builders
     Instance.new(id: next_id, is_representative: rep, digital_object: digital_object)
   end
 
-  def record(type, instances = [], publish: true, parent: nil, position: 0)
+  def record(type, instances = [], publish: true, suppressed: false, parent: nil, position: 0)
     Record.new(type: type, id: next_id, repo_id: 2, title: "#{type} #{@next_id}", identifier: '', publish: publish,
-               suppressed: false, lock_version: 3, parent_id: parent && parent.id, position: position,
+               suppressed: suppressed, lock_version: 3, parent_id: parent && parent.id, position: position,
                instances: instances)
   end
 

@@ -3,7 +3,8 @@ module V5ThumbnailReadiness
   # Flags are booleans; ids are integers; lists are in the order ArchivesSpace reads them.
 
   # A file version of a digital object or of one of its components
-  FileVersion = Struct.new(:id, :file_uri, :publish, :is_representative, :use_statement, :xlink_show, keyword_init: true)
+  FileVersion = Struct.new(:id, :file_uri, :publish, :is_representative, :use_statement, :xlink_show, :file_format_name,
+                           keyword_init: true)
 
   Component = Struct.new(:id, :parent_id, :position, :publish, :suppressed, :lock_version, :file_versions, keyword_init: true)
 

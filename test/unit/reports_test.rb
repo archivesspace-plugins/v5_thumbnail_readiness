@@ -71,10 +71,22 @@ class ReportsTest < Minitest::Test
   end
 
   def test_resource_cover_case_a_resource_itself
-    res = resource([instance(digital_object([link]))])
+    res = resource([instance(digital_object([fv('https://example.org/own.jpg', show: 'new', format: 'jpeg')]))])
     cover = ao([instance(digital_object([image]), rep: true)])
     row = Reports.resource_cover(res, 'R', tree: [cover]).first
     assert_equal [Reports::UPGRADE_MARKS_COMPETING, res.uri, cover.uri], row.values_at('case', 'competing_record_uri', 'cover_from_record_uri')
+  end
+
+  def test_resource_cover_own_link_keeps_the_tree_image
+    res = resource([instance(digital_object([link]))])
+    cover = ao([instance(digital_object([image]), rep: true)])
+    assert_empty Reports.resource_cover(res, 'R', tree: [cover])
+  end
+
+  def test_resource_cover_own_link_shows_when_the_tree_has_no_v5_image
+    res = resource([instance(digital_object([link]))])
+    cover = ao([instance(digital_object([image], publish: false), rep: true)])
+    assert_equal res.uri, Reports.resource_cover(res, 'R', tree: [cover]).first['competing_record_uri']
   end
 
   def test_resource_cover_case_a_earlier_archival_object
@@ -86,6 +98,22 @@ class ReportsTest < Minitest::Test
     assert_empty Reports.resource_cover(res, 'R', tree: [later, cover])
   end
 
+  def test_resource_cover_earlier_link_or_hidden_archival_object_is_skipped
+    res = resource
+    cover = ao([instance(digital_object([image]), rep: true)], position: 1)
+    assert_empty Reports.resource_cover(res, 'R', tree: [ao([instance(digital_object([link]))], position: 0), cover])
+    assert_empty Reports.resource_cover(res, 'R', tree: [ao([instance(digital_object([image]))], position: 0, suppressed: true), cover])
+  end
+
+  def test_resource_cover_case_b_with_a_link_keeps_the_tree_image
+    res = resource([instance(digital_object([link]), rep: true)])
+    cover = ao([instance(digital_object([image]), rep: true)])
+    assert_empty Reports.resource_cover(res, 'R', tree: [cover])
+    earlier = ao([instance(digital_object([image]))], position: -1)
+    row = Reports.resource_cover(res, 'R', tree: [cover, earlier]).first
+    assert_equal [Reports::UPGRADE_MARKS_COMPETING, earlier.uri], row.values_at('case', 'competing_record_uri')
+  end
+
   def test_resource_cover_case_b_example_4
     res = resource([instance(digital_object([data_image]), rep: true), other])
     cover = ao([instance(digital_object([image]), rep: true)])
@@ -93,7 +121,7 @@ class ReportsTest < Minitest::Test
     assert_equal [Reports::OWN_REPRESENTATIVE_NOT_SHOWN, ''], row.values_at('case', 'would_185_remark')
     res.instances.pop
     assert_equal 'Y', Reports.resource_cover(res, 'R', tree: [cover]).first['would_185_remark']
-    res.instances.first.digital_object.file_versions = [fv('ftp://x')]
+    res.instances.first.digital_object.file_versions = [fv('ftp://x/a.jpg', show: 'new', format: 'jpeg')]
     assert_equal '', Reports.resource_cover(res, 'R', tree: [cover]).first['would_185_remark']
   end
 

@@ -68,13 +68,18 @@ report instead.
 
 ### Resources whose thumbnail may change
 
-Resources whose thumbnail comes from an archival object in their tree, where v5 may show another one:
+Resources whose thumbnail comes from an archival object in their tree, where v5 shows another one. v5
+takes a resource's thumbnail from its own representative instance if that shows an image, else from the
+first archival object in the tree with one, else the resource's own icon; images and icons as v5 sees them
+after the upgrade:
 
-- `upgrade_marks_competing`: the upgrade will mark a single instance representative on the resource
-  itself or on an archival object that comes earlier in the tree (`competing_record_uri`), and v5
-  shows that one first.
+- `upgrade_marks_competing`: the upgrade marks a single instance representative on the resource itself
+  or on an archival object in its tree (`competing_record_uri`), whose image v5 shows instead (for the
+  resource: or its icon, when no archival object has an image). An instance that only gives a link does
+  not change the thumbnail, so it is not listed.
 - `own_representative_not_shown`: the resource has its own representative instance that this version
-  cannot display, so it used the tree. v5 shows the resource's own one first.
+  cannot display, so it used the tree. v5 shows the resource's own image instead (or its icon, when no
+  archival object has an image).
 
 Nothing to upload. To keep the current thumbnail (`cover_from_record_uri`, `cover_digital_object_uri`):
 
@@ -114,13 +119,17 @@ on JRuby):
     ruby -Itest/unit -e 'Dir["test/unit/*_test.rb"].each { |f| require "./#{f}" }'
 
 `test/releases/run.sh`: Docker. Seeds the cases of the specification (`seed.rb`) through the API of each
-release, runs both jobs and checks the CSVs and records, then checks that the jobs refuse a database
-upgraded by v5.
+release, runs both jobs and checks the CSVs and records. Then it upgrades the last database with v5
+(`v5.rb`): the jobs must refuse it, and the test resources must show a new thumbnail exactly when the
+resource cover report listed them.
 
     test/releases/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
     test/releases/run.sh 4.2.1            # one release
     test/releases/run.sh try 4.2.1        # leave it running: http://localhost:8080, admin / admin
     test/releases/run.sh try 4.2.1 --seed # the same, with the records of the specification, to test by hand
     test/releases/run.sh down             # remove containers and data
+
+To run a second stack next to one left running, give it another name and ports:
+`TEST_PROJECT=second BACKEND_PORT=28089 STAFF_PORT=28080 PUBLIC_PORT=28081 test/releases/run.sh 4.2.1`.
 
 Specification: ANW-3070.

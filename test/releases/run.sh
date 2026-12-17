@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Tests the plugin on ArchivesSpace releases: a fresh database per release, seeded and checked by check.rb.
-#   ./run.sh [VERSION...]   default: 3.4.1 3.5.1 4.0.0 4.2.1, then the v5 refusal on 5.0.0-RC1
-#                           (V5_CHECK=0 skips the v5 refusal)
+#   ./run.sh [VERSION...]   default: 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1 on the last database (v5.rb)
+#                           (V5_CHECK=0 skips it)
 #   ./run.sh try VERSION [--seed]
 #                           start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin);
 #                           --seed adds the records of seed.rb, the cases of the specification
 #   ./run.sh down           stop everything and delete the test data
+# A second stack next to a running one: TEST_PROJECT=name BACKEND_PORT=.. STAFF_PORT=.. PUBLIC_PORT=.. ./run.sh ...
 set -euo pipefail
 cd "$(dirname "$0")"
 
-DC=(docker compose)
+PROJECT=${TEST_PROJECT:-v5_thumbnail_readiness_test}
+DC=(docker compose -p "$PROJECT")
 V5=5.0.0-RC1
 sql() { "${DC[@]}" exec -T db mysql -uroot -p123456 -N "$@" 2>/dev/null; }
 
@@ -41,7 +43,7 @@ start_version() {
 }
 
 ruby_check() { # script [env...]
-  docker run --rm --network v5_thumbnail_readiness_test_default -e BACKEND_URL=http://app:8089 "${@:2}" -v "$PWD:/t:ro" ruby:3.3-alpine ruby "/t/$1"
+  docker run --rm --network "${PROJECT}_default" -e BACKEND_URL=http://app:8089 "${@:2}" -v "$PWD:/t:ro" ruby:3.3-alpine ruby "/t/$1"
 }
 
 case ${1:-} in
@@ -53,7 +55,7 @@ case ${1:-} in
     start_version "$2" "try_${2//[.-]/_}"
     wait_for http://localhost:8080/ "the staff interface"
     [[ -z ${3:-} ]] || ruby_check seed.rb
-    echo "ArchivesSpace $2 with the plugin: http://localhost:8080 (admin / admin). Stop: $0 down"
+    echo "ArchivesSpace $2 with the plugin: http://localhost:${STAFF_PORT:-8080} (admin / admin). Stop: $0 down"
     ;;
   *)
     versions=("${@:-3.4.1 3.5.1 4.0.0 4.2.1}")
@@ -71,11 +73,11 @@ case ${1:-} in
     done
 
     if [[ -n $last && ${V5_CHECK:-1} == 1 ]]; then
-      echo; echo "== $V5 on the $last database (upgraded): the plugin refuses"
-      if start_version "$V5" "$last" keep && ruby_check refusal.rb; then
-        results+=("$V5 refusal: passed")
+      echo; echo "== $V5 on the $last database (upgraded)"
+      if start_version "$V5" "$last" keep && ruby_check v5.rb; then
+        results+=("$V5: passed")
       else
-        results+=("$V5 refusal: FAILED")
+        results+=("$V5: FAILED")
       fi
     fi
 

@@ -1,5 +1,6 @@
 require_relative 'legacy'
 require_relative 'migration_185'
+require_relative 'v5_rules'
 
 module V5ThumbnailReadiness
   # The four reports of the ANW-3070 specification. Each returns CSV rows (hashes keyed by column) for
@@ -22,9 +23,11 @@ module V5ThumbnailReadiness
       REPRESENTATIVE_NOT_SHOWN => 'The representative instance cannot be shown in this version, so the other instances show too; ' \
                                   'v5 shows only the representative one. A Y on another instance moves the flag.',
       UPGRADE_MARKS_COMPETING => 'The upgrade marks a single instance representative on competing_record_uri (the resource or an ' \
-                                 'earlier archival object), and v5 shows that one instead.',
+                                 'archival object in its tree), whose image v5 shows instead (or, for the resource, its icon when ' \
+                                 'the tree has no v5 image).',
       OWN_REPRESENTATIVE_NOT_SHOWN => "The resource's own representative instance cannot be shown in this version, so the " \
-                                      "thumbnail comes from its tree; v5 shows the resource's own one instead."
+                                      "thumbnail comes from its tree; v5 shows the resource's own image instead (or its icon " \
+                                      'when the tree has no v5 image).'
     }.freeze
 
     README = 'https://github.com/archivesspace-plugins/v5_thumbnail_readiness'.freeze
@@ -85,32 +88,38 @@ module V5ThumbnailReadiness
       instance_rows(MULTIPLE_THUMBNAILS, kase, record, repository, display)
     end
 
-    # Resource whose cover comes from an archival object in its tree and may change in v5: the resource
-    # itself, or an archival object before the cover one, has a single instance that migration 185 will
-    # mark, or the resource has its own representative instance, which 4.2.1 cannot display; v5 shows it
-    # before looking in the tree.
+    # Resource whose cover comes from an archival object in its tree and changes in v5, which takes the
+    # thumbnail from the resource's own instance (representative, or marked by migration 185) if it shows an
+    # image, else from the first archival object in the tree with one, else the resource's own icon.
+    # Listed when that is the resource itself, or an archival object only migration 185 makes representative.
     def resource_cover(resource, repository, tree:)
       return [] unless resource.type == :resource
 
       display = Legacy.display(resource, tree: tree)
       return [] unless display.source == :tree
 
-      if resource.representative_instance
-        kase = OWN_REPRESENTATIVE_NOT_SHOWN
-        competing = resource
-      else
-        kase = UPGRADE_MARKS_COMPETING
-        competing = ([resource] + Legacy.walk_order(tree).take_while { |ao| !ao.equal?(display.cover_record) })
-                      .find { |record| Migration185.marks?(record) }
-        return [] unless competing
-      end
+      own = upgraded_representative(resource)
+      competing = if own && V5Rules.image?(own.digital_object)
+                    resource
+                  elsif (first = V5Rules.tree_order(tree).find { |ao| (i = upgraded_representative(ao)) && V5Rules.image?(i.digital_object) })
+                    first if first.representative_instance.nil?
+                  elsif own && V5Rules.shown?(own.digital_object)
+                    resource
+                  end
+      return [] unless competing
 
+      kase = competing.equal?(resource) && resource.representative_instance ? OWN_REPRESENTATIVE_NOT_SHOWN : UPGRADE_MARKS_COMPETING
       [record_columns(RESOURCE_COVER, kase, resource, repository).merge(
         'cover_from_record_uri' => display.cover_record.uri,
         'cover_digital_object_uri' => V5ThumbnailReadiness.digital_object_uri(display.image.digital_object),
         'competing_record_uri' => competing.uri,
         'would_185_remark' => yes(kase == OWN_REPRESENTATIVE_NOT_SHOWN && Migration185.shown_instances(resource).length == 1)
       )]
+    end
+
+    # The instance v5 takes the record's thumbnail from: its representative one, else the one migration 185 marks
+    def upgraded_representative(record)
+      record.representative_instance || (Migration185.marks?(record) ? Migration185.shown_instances(record).first : nil)
     end
 
     # Record whose image today comes from an unpublished or suppressed digital object or component, which

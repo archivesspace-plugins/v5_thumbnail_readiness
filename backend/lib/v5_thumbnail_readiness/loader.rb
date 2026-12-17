@@ -138,7 +138,7 @@ module V5ThumbnailReadiness
     # { owner id => [FileVersion] } in id order; publish stays the raw column value (see Legacy)
     def file_versions(owner_column, owner_ids)
       @db[:file_version].where(owner_column => owner_ids).order(:id)
-        .select(:id, owner_column, :publish, :is_representative, :use_statement_id, :xlink_show_attribute_id,
+        .select(:id, owner_column, :publish, :is_representative, :use_statement_id, :xlink_show_attribute_id, :file_format_name_id,
                 Sequel.function(:substring, :file_uri, 1, FILE_URI_PREFIX).as(:file_uri))
         .all.group_by { |r| r[owner_column] }
         .each_with_object({}) do |(owner_id, list), h|
@@ -146,7 +146,8 @@ module V5ThumbnailReadiness
             FileVersion.new(id: r[:id], file_uri: r[:file_uri], publish: r[:publish],
                             is_representative: r[:is_representative] == 1,
                             use_statement: @enum_values[r[:use_statement_id]],
-                            xlink_show: @enum_values[r[:xlink_show_attribute_id]])
+                            xlink_show: @enum_values[r[:xlink_show_attribute_id]],
+                            file_format_name: @enum_values[r[:file_format_name_id]])
           end
         end
     end
