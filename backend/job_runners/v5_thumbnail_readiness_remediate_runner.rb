@@ -17,13 +17,13 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
     DB.open(false) do |db|
       V5ThumbnailReadiness.check_schema!(db)
       remediation = V5ThumbnailReadiness::Remediation.new(db, rows, :username => @job.owner.username, :dry_run => dry_run)
-      log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{rows.length} rows")
+      log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{V5ThumbnailReadiness.count(rows.length, 'row')}")
       remediation.run
 
-      log(remediation.summary.map { |status, n| "#{status}: #{n} rows" }.join(', '))
+      log(remediation.summary.map { |status, n| "#{status}: #{V5ThumbnailReadiness.count(n, 'row')}" }.join(', '))
       remediation.warnings.each { |w| log("Warning: #{w}") }
       attach_result(rows, remediation.row_statuses)
-      log('Download the result CSV under Files')
+      log('Download the result CSV under Files: the second file, after your upload')
     end
 
     self.success!

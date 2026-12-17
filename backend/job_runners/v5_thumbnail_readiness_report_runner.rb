@@ -22,8 +22,8 @@ class V5ThumbnailReadinessReportRunner < JobRunner
 
       attach_csv(report) { |io| V5ThumbnailReadiness::CsvFile.write(io, V5ThumbnailReadiness::Reports::COLUMNS.fetch(report), rows) }
       records = rows.map { |row| row['record_uri'] }.uniq.length
-      log("#{records} records, #{rows.length} rows. Download the CSV under Files.")
-      log('Nothing to do for this report.') if rows.empty?
+      found = "#{V5ThumbnailReadiness.count(records, 'record')}, #{V5ThumbnailReadiness.count(rows.length, 'row')}."
+      log("#{found} #{rows.empty? ? 'Nothing to do for this report.' : 'Download the CSV under Files.'}")
     end
 
     self.success!

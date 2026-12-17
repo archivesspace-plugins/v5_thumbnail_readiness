@@ -113,7 +113,7 @@ class RemediationTest < Minitest::Test
 
   def test_dry_run_writes_nothing
     result = apply([multiple_row(@do2, choose: true)], dry_run: true)
-    assert_equal 'would change', result.results.first.status
+    assert_equal ['would change', "would make #{do_uri(@do2)}#1 representative instead of #{do_uri(@do1)}#1"], statuses(result).first
     assert_equal [1, nil], representatives
     assert_equal 5, @db[:archival_object].where(id: @ao).get(:lock_version)
   end
@@ -133,6 +133,7 @@ class RemediationTest < Minitest::Test
 
   # Accession representatives
 
+  # [accession id, rows]; the rows' digital_object_uri tell the instances apart
   def accession_rows(currents, chosen)
     acc = @db[:accession].insert(repo_id: 2, lock_version: 3)
     dos = currents.map do |current|
@@ -155,7 +156,7 @@ class RemediationTest < Minitest::Test
   def test_accession_keeps_only_the_chosen_representative
     acc, rows = accession_rows([true, true, false], [1])
     result = apply(rows)
-    assert_equal 'changed', statuses(result).first.first
+    assert_equal ['changed', "made #{rows[1]['digital_object_uri']}#1 representative instead of #{rows[0]['digital_object_uri']}#1"], statuses(result).first
     assert_equal [nil, 1, nil], accession_representatives(acc)
     assert_equal 4, @db[:accession].where(id: acc).get(:lock_version)
   end
@@ -224,7 +225,27 @@ class RemediationTest < Minitest::Test
     hidden = digital_object(publish: 0)
     fv = @db[:file_version].insert(digital_object_id: hidden, publish: 1)
     result = apply([mismatch_row(hidden, fv, {'publish' => 'Y', 'unpublish_file_version' => 'Y'})])
-    assert_equal %w[changed changed], result.results.map(&:status)
+    assert_equal({2 => ['changed', "published; file version #{fv} unpublished"]}, result.row_statuses)
+    assert_equal({'changed' => 1}, result.summary)
     assert_equal [1, 0], [@db[:digital_object].where(id: hidden).get(:publish), @db[:file_version].where(id: fv).get(:publish)]
+  end
+
+  def test_each_row_is_counted_once
+    hidden = digital_object(publish: 0)
+    fv = @db[:file_version].insert(digital_object_id: hidden, publish: 1)
+    other_fv = @db[:file_version].insert(digital_object_id: @do2, publish: 1)
+    result = apply([mismatch_row(hidden, fv, {'unpublish_file_version' => 'Y'}), mismatch_row(hidden, other_fv, {'unpublish_file_version' => 'Y'}),
+                    mismatch_row(@do1, 0)])
+    assert_equal({2 => 'changed', 3 => 'error', 4 => 'unchanged'}, result.row_statuses.map { |n, (status, _)| [n, status] }.to_h)
+    assert_equal({'changed' => 1, 'error' => 1, 'unchanged' => 1}, result.summary)
+  end
+
+  def test_a_row_shows_its_worst_result
+    hidden = digital_object(publish: 0)
+    fv = @db[:file_version].insert(digital_object_id: hidden, publish: 1)
+    row = mismatch_row(hidden, fv, {'publish' => 'Y', 'unpublish_file_version' => 'Y'}).merge('hidden_record_published' => 'true')
+    status, message = apply([row]).row_statuses[2]
+    assert_equal 'skipped', status
+    assert_equal "published or suppressed changed since the report; file version #{fv} unpublished", message
   end
 end

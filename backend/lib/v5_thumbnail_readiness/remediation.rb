@@ -9,6 +9,8 @@ module V5ThumbnailReadiness
   class Remediation
     # status: changed (would change in a dry run), unchanged, skipped, error
     Result = Struct.new(:row_numbers, :status, :message, keyword_init: true)
+    # Worst first
+    STATUS_ORDER = ['error', 'skipped', 'changed', 'would change', 'unchanged'].freeze
 
     RECORD_TABLES = {'resource' => :resource, 'archival_object' => :archival_object, 'accession' => :accession}.freeze
 
@@ -44,13 +46,20 @@ module V5ThumbnailReadiness
       self
     end
 
+    # Each row once, by the status its result CSV row shows
     def summary
-      @results.group_by(&:status).map { |status, list| [status, list.sum { |r| r.row_numbers.length }] }.to_h
+      row_statuses.values.group_by(&:first).map { |status, list| [status, list.length] }.to_h
     end
 
-    # Row number (header = 1) => [status, message]
+    # Row number (header = 1) => [status, message]. A row with several results (publish, then unpublish a
+    # file version) gets the worst status and every message.
     def row_statuses
-      @results.each_with_object({}) { |r, h| r.row_numbers.each { |n| h[n] = [r.status, r.message] } }
+      @results.each_with_object({}) do |r, h|
+        r.row_numbers.each do |n|
+          status, message = h[n]
+          h[n] = status ? [[status, r.status].min_by { |s| STATUS_ORDER.index(s) }, "#{message}; #{r.message}"] : [r.status, r.message]
+        end
+      end
     end
 
     private
@@ -103,13 +112,15 @@ module V5ThumbnailReadiness
       return [:error, "no instance #{instance_key(chosen)} on the record"] unless target
       return [:unchanged, 'already the only representative instance'] if current == [instance_key(chosen)]
 
+      replaced = current - [instance_key(chosen)]
+      done = "#{instance_key(chosen)} representative#{replaced.empty? ? '' : " instead of #{replaced.join(', ')}"}"
       lock!(table, record_id, rows.first[1]['record_lock_version'])
-      return [:changed, "would make #{instance_key(chosen)} representative"] if @dry_run
+      return [:changed, "would make #{done}"] if @dry_run
 
       @db[:instance].where(fk => record_id).update(:is_representative => nil)
       @db[:instance].where(:id => target[:id]).update(:is_representative => 1)
       touch_record(table, record_id)
-      [:changed, "made #{instance_key(chosen)} representative#{current.empty? ? '' : " instead of #{current.join(', ')}"}"]
+      [:changed, "made #{done}"]
     end
 
     # "<digital object uri>#<n-th instance of it on the record>" => instance row
@@ -133,7 +144,12 @@ module V5ThumbnailReadiness
       rows.group_by { |_, row| row['hidden_record_uri'] }.each do |uri, group|
         publish = group.any? { |_, row| yes?(row['publish']) }
         unsuppress = group.any? { |_, row| yes?(row['unsuppress']) }
-        next result(group, 'unchanged', 'no Y in publish or unsuppress') unless publish || unsuppress
+        unless publish || unsuppress
+          # Rows marked only to unpublish their file version get that result below
+          idle = group.reject { |_, row| yes?(row['unpublish_file_version']) }
+          result(idle, 'unchanged', 'no Y in publish, unsuppress or unpublish_file_version') unless idle.empty?
+          next
+        end
 
         transaction(group) { change_publication(uri, group.first[1], publish, unsuppress) }
       end

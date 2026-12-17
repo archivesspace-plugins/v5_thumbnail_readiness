@@ -94,7 +94,8 @@ suppressed its links from records, so unsuppressing it here unsuppresses those l
 records that are suppressed themselves. Its components stay as they are; when the image comes from a
 component, that component and its parents have rows of their own. When a marked image would still not show in v5, the log says so.
 A file version is unpublished only if it still belongs to the row's digital object and that digital
-object (or component) is unchanged since the report.
+object (or component) is unchanged since the report. A row marked both ways gets both messages, under the
+worse of the two results.
 
 ### Accessions with more than one representative instance
 

@@ -50,6 +50,8 @@ def remediate(rows, dry_run:)
   csv = CSV.generate { |c| c << rows.first.keys; rows.each { |r| c << r.values } }
   status, log, out = run_job('v5_thumbnail_readiness_remediate_job', {'dry_run' => dry_run}, csv: csv)
   check("remediate#{dry_run ? ' dry run' : ''}: completed", status == 'completed', log)
+  counted = log.scan(/(?:would change|changed|unchanged|skipped|error): (\d+) rows?/).flatten.sum(&:to_i)
+  check("remediate#{dry_run ? ' dry run' : ''}: each row counted once", counted == rows.length, log)
   [CSV.parse(out.to_s, headers: true).map(&:to_h), log]
 end
 
@@ -78,6 +80,8 @@ statuses = by_record(result).map { |title, list| [title, list.map { |r| r['resul
 check('multiple dry run: statuses', statuses.values_at('Multi A', 'C1 data', 'C3 link', 'C4 unpublished') == ['would change', 'would change', 'skipped', 'unchanged'], statuses.inspect)
 check('multiple dry run: two Y on one record is an error', statuses['=Formula'] == 'error', statuses.inspect)
 check('multiple dry run: nothing written', reps('Multi A') == ['', ''] && reps('C1 data') == ['Y', ''])
+c1 = result.find { |r| TITLE[r['record_uri']] == 'C1 data' }['message']
+check('multiple dry run: says what a move replaces', c1.include?('instead of') && c1.scan('#1').length == 2, c1)
 
 result, = remediate(edit, dry_run: false)
 check('multiple: Multi A second instance representative', reps('Multi A') == ['', 'Y'], reps('Multi A').inspect)

@@ -7,6 +7,10 @@ module V5ThumbnailReadiness
   # Schema versions of 3.4.0 .. 4.2.1. v5 starts at 176; 180 adds the display flags this plugin prepares for.
   SUPPORTED_SCHEMA = (172..175).freeze
 
+  def self.count(n, noun)
+    "#{n} #{noun}#{n == 1 ? '' : 's'}"
+  end
+
   def self.check_schema!(db)
     version = db[:schema_info].get(:version).to_i
     return if SUPPORTED_SCHEMA.cover?(version)
