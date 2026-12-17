@@ -36,7 +36,8 @@ languages users can choose in 3.4.0 to 4.2.1). The CSV columns, the job logs and
 
 As a system administrator, in any repository: **Create > Background Job > v5 Thumbnail Readiness
 Report**. Pick a report and whether to look at all repositories or this one. When the job completes,
-download the CSV under **Files**.
+download the CSV under **Files**. In the first two reports below its `case` column says why a record is
+listed; the job log counts the records of each case and explains it in one line.
 
 Fill in the editable column(s) with `Y`, save as CSV (UTF-8) and upload it with **Create > Background
 Job > v5 Thumbnail Readiness Apply Changes**. Keep **Dry run** checked the first time: the job then
@@ -54,29 +55,31 @@ changed, left unchanged, skipped or rejected, and why. Then run it again without
 Resources and archival objects whose page shows one thumbnail or icon per digital object instance,
 where v5 will show only one. One row per digital object instance.
 
-- Case `a`: no representative instance, two or more thumbnails or icons. (Records with exactly one are
-  marked representative by the upgrade itself and are not listed.)
-- Case `b`: an instance is marked representative, but its digital object has no file version that
-  this version can show as the representative image (for example its image is a data: URI, or it has
-  only a link), so the page shows the other instances too. v5 shows only the representative one.
+- `no_representative`: no representative instance, two or more thumbnails or icons. (Records with
+  exactly one are marked representative by the upgrade itself and are not listed.)
+- `representative_not_shown`: an instance is marked representative, but its digital object has no file
+  version that this version can show as the representative image (for example its image is a data:
+  URI, or it has only a link), so the page shows the other instances too. v5 shows only the
+  representative one.
 
-Editable: `make_representative`. Put `Y` on the instance to show in v5, at most one per record. In case
-`b` this moves the representative flag. Resources whose thumbnail comes from their tree are in the next
+Editable: `make_representative`. Put `Y` on the instance to show in v5, at most one per record. For
+`representative_not_shown` this moves the representative flag. Resources whose thumbnail comes from their tree are in the next
 report instead.
 
 ### Resources whose thumbnail may change
 
 Resources whose thumbnail comes from an archival object in their tree, where v5 may show another one:
 
-- Case `a`: the upgrade will mark a single instance representative on the resource itself or on an
-  archival object that comes earlier in the tree (`competing_record_uri`), and v5 shows that one first.
-- Case `b`: the resource has its own representative instance that this version cannot display, so it
-  used the tree. v5 shows the resource's own one first.
+- `upgrade_marks_competing`: the upgrade will mark a single instance representative on the resource
+  itself or on an archival object that comes earlier in the tree (`competing_record_uri`), and v5
+  shows that one first.
+- `own_representative_not_shown`: the resource has its own representative instance that this version
+  cannot display, so it used the tree. v5 shows the resource's own one first.
 
 Nothing to upload. To keep the current thumbnail (`cover_from_record_uri`, `cover_digital_object_uri`):
 
 - link that digital object to the resource as well and make that instance representative; or
-- case `b`: clear the resource's representative instance (click the "Representative" label of the
+- `own_representative_not_shown`: clear the resource's representative instance (click the "Representative" label of the
   instance in the staff interface) or move it. If `would_185_remark` is `Y`, the resource then has a
   single instance that the upgrade marks representative again, so this does not help;
 - or accept the new thumbnail. After the upgrade the same changes can be made in v5.

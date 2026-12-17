@@ -12,6 +12,7 @@ de:
     scope_repository: Nur dieser Aufbewahrungsort
     _frontend:
       intro: "Vor dem Upgrade auf v5 ausführen. Jeder Bericht listet Datensätze, deren Vorschaubilder oder Symbole das v5-Upgrade ändert und über die das Upgrade nicht selbst entscheiden kann. Laden Sie die CSV-Datei unter Dateien herunter, markieren Sie Ihre Auswahl mit Y und laden Sie sie mit „v5 Thumbnail Readiness: Änderungen anwenden“ hoch."
+      readme: "Dokumentation (README, auf Englisch): was jeder Bericht auflistet und was zu tun ist"
   v5_thumbnail_readiness_remediate_job:
     _singular: "v5 Thumbnail Readiness: Änderungen anwenden"
     _plural: "v5 Thumbnail Readiness: Änderungen anwenden"

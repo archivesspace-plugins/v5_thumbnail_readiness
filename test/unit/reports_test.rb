@@ -34,7 +34,7 @@ class ReportsTest < Minitest::Test
 
   def test_multiple_case_a
     rows = Reports.multiple_thumbnails(ao([other, instance(digital_object([link]))]), 'REPO')
-    assert_equal %w[a a], rows.map { |r| r['case'] }
+    assert_equal [Reports::NO_REPRESENTATIVE] * 2, rows.map { |r| r['case'] }
     assert_equal ['image', 'icon'], rows.map { |r| r['current_display'] }
     assert_equal Reports::COLUMNS[Reports::MULTIPLE_THUMBNAILS], rows.first.keys
   end
@@ -48,7 +48,7 @@ class ReportsTest < Minitest::Test
   def test_multiple_case_b_examples_1_to_3
     [[data_image], [link], [image(publish: 0)]].each do |fvs|
       rows = Reports.multiple_thumbnails(ao([instance(digital_object(fvs), rep: true), other]), 'R')
-      assert_equal %w[b b], rows.map { |r| r['case'] }
+      assert_equal [Reports::REPRESENTATIVE_NOT_SHOWN] * 2, rows.map { |r| r['case'] }
       assert_equal ['Y', ''], rows.map { |r| r['current_representative'] }
     end
   end
@@ -74,7 +74,7 @@ class ReportsTest < Minitest::Test
     res = resource([instance(digital_object([link]))])
     cover = ao([instance(digital_object([image]), rep: true)])
     row = Reports.resource_cover(res, 'R', tree: [cover]).first
-    assert_equal ['a', res.uri, cover.uri], row.values_at('case', 'competing_record_uri', 'cover_from_record_uri')
+    assert_equal [Reports::UPGRADE_MARKS_COMPETING, res.uri, cover.uri], row.values_at('case', 'competing_record_uri', 'cover_from_record_uri')
   end
 
   def test_resource_cover_case_a_earlier_archival_object
@@ -90,7 +90,7 @@ class ReportsTest < Minitest::Test
     res = resource([instance(digital_object([data_image]), rep: true), other])
     cover = ao([instance(digital_object([image]), rep: true)])
     row = Reports.resource_cover(res, 'R', tree: [cover]).first
-    assert_equal [%(b), %()], row.values_at('case', 'would_185_remark')
+    assert_equal [Reports::OWN_REPRESENTATIVE_NOT_SHOWN, ''], row.values_at('case', 'would_185_remark')
     res.instances.pop
     assert_equal 'Y', Reports.resource_cover(res, 'R', tree: [cover]).first['would_185_remark']
     res.instances.first.digital_object.file_versions = [fv('ftp://x')]

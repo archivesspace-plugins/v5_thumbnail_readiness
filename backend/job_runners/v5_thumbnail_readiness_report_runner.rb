@@ -24,6 +24,8 @@ class V5ThumbnailReadinessReportRunner < JobRunner
       records = rows.map { |row| row['record_uri'] }.uniq.length
       found = "#{V5ThumbnailReadiness.count(records, 'record')}, #{V5ThumbnailReadiness.count(rows.length, 'row')}."
       log("#{found} #{rows.empty? ? 'Nothing to do for this report.' : 'Download the CSV under Files.'}")
+      log_cases(rows)
+      log("What the report lists and what to do: #{V5ThumbnailReadiness::Reports.readme(report)}") unless rows.empty?
     end
 
     self.success!
@@ -33,6 +35,15 @@ class V5ThumbnailReadinessReportRunner < JobRunner
   end
 
   private
+
+  def log_cases(rows)
+    by_case = rows.group_by { |row| row['case'] }
+    V5ThumbnailReadiness::Reports::CASES.each do |kase, explanation|
+      next unless by_case[kase]
+
+      log("#{kase}: #{V5ThumbnailReadiness.count(by_case[kase].map { |row| row['record_uri'] }.uniq.length, 'record')}. #{explanation}")
+    end
+  end
 
   def attach_csv(name)
     file = Tempfile.new([name, '.csv'])

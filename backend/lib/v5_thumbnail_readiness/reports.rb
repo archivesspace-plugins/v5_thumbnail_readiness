@@ -11,6 +11,30 @@ module V5ThumbnailReadiness
     ACCESSION_REPRESENTATIVES = 'accession_representatives'.freeze
     ALL = [MULTIPLE_THUMBNAILS, RESOURCE_COVER, PUBLICATION_MISMATCH, ACCESSION_REPRESENTATIVES].freeze
 
+    NO_REPRESENTATIVE = 'no_representative'.freeze
+    REPRESENTATIVE_NOT_SHOWN = 'representative_not_shown'.freeze
+    UPGRADE_MARKS_COMPETING = 'upgrade_marks_competing'.freeze
+    OWN_REPRESENTATIVE_NOT_SHOWN = 'own_representative_not_shown'.freeze
+
+    # Values of the case column, with the report log line that explains each
+    CASES = {
+      NO_REPRESENTATIVE => 'No representative instance, two or more thumbnails or icons. Put Y on the instance v5 should show.',
+      REPRESENTATIVE_NOT_SHOWN => 'The representative instance cannot be shown in this version, so the other instances show too; ' \
+                                  'v5 shows only the representative one. A Y on another instance moves the flag.',
+      UPGRADE_MARKS_COMPETING => 'The upgrade marks a single instance representative on competing_record_uri (the resource or an ' \
+                                 'earlier archival object), and v5 shows that one instead.',
+      OWN_REPRESENTATIVE_NOT_SHOWN => "The resource's own representative instance cannot be shown in this version, so the " \
+                                      "thumbnail comes from its tree; v5 shows the resource's own one instead."
+    }.freeze
+
+    README = 'https://github.com/archivesspace-plugins/v5_thumbnail_readiness'.freeze
+    README_SECTIONS = {
+      MULTIPLE_THUMBNAILS => 'records-showing-several-thumbnails-or-icons',
+      RESOURCE_COVER => 'resources-whose-thumbnail-may-change',
+      PUBLICATION_MISMATCH => 'thumbnails-from-unpublished-or-suppressed-digital-objects',
+      ACCESSION_REPRESENTATIVES => 'accessions-with-more-than-one-representative-instance'
+    }.freeze
+
     RECORD_COLUMNS = %w[report case repository record_type record_uri identifier title record_published
                         record_suppressed record_lock_version].freeze
     INSTANCE_COLUMNS = %w[instance_occurrence digital_object_uri digital_object_title digital_object_published
@@ -37,9 +61,13 @@ module V5ThumbnailReadiness
 
     module_function
 
+    def readme(report)
+      "#{README}##{README_SECTIONS.fetch(report)}"
+    end
+
     # Resource or archival object whose page shows one card per instance today, which v5 replaces with
-    # a single thumbnail. a: no representative instance and two or more cards, which migration 185 leaves
-    # alone. b: a representative instance that 4.2.1 cannot display, with cards of other digital objects.
+    # a single thumbnail: no representative instance and two or more cards, which migration 185 leaves
+    # alone, or a representative instance that 4.2.1 cannot display, with cards of other digital objects.
     def multiple_thumbnails(record, repository, tree: [])
       return [] if record.type == :accession
 
@@ -48,19 +76,19 @@ module V5ThumbnailReadiness
 
       representative = record.representative_instance
       kase = if representative.nil?
-               'a' if display.cards.length >= 2 && !Migration185.marks?(record)
+               NO_REPRESENTATIVE if display.cards.length >= 2 && !Migration185.marks?(record)
              elsif display.cards.any? { |card| card.instance.digital_object.id != representative.digital_object.id }
-               'b'
+               REPRESENTATIVE_NOT_SHOWN
              end
       return [] unless kase
 
       instance_rows(MULTIPLE_THUMBNAILS, kase, record, repository, display)
     end
 
-    # Resource whose cover comes from an archival object in its tree and may change in v5.
-    # a: the resource itself, or an archival object before the cover one, has a single instance that
-    # migration 185 will mark. b: the resource has its own representative instance, which 4.2.1 cannot
-    # display; v5 shows it before looking in the tree.
+    # Resource whose cover comes from an archival object in its tree and may change in v5: the resource
+    # itself, or an archival object before the cover one, has a single instance that migration 185 will
+    # mark, or the resource has its own representative instance, which 4.2.1 cannot display; v5 shows it
+    # before looking in the tree.
     def resource_cover(resource, repository, tree:)
       return [] unless resource.type == :resource
 
@@ -68,10 +96,10 @@ module V5ThumbnailReadiness
       return [] unless display.source == :tree
 
       if resource.representative_instance
-        kase = 'b'
+        kase = OWN_REPRESENTATIVE_NOT_SHOWN
         competing = resource
       else
-        kase = 'a'
+        kase = UPGRADE_MARKS_COMPETING
         competing = ([resource] + Legacy.walk_order(tree).take_while { |ao| !ao.equal?(display.cover_record) })
                       .find { |record| Migration185.marks?(record) }
         return [] unless competing
@@ -81,7 +109,7 @@ module V5ThumbnailReadiness
         'cover_from_record_uri' => display.cover_record.uri,
         'cover_digital_object_uri' => V5ThumbnailReadiness.digital_object_uri(display.image.digital_object),
         'competing_record_uri' => competing.uri,
-        'would_185_remark' => yes(kase == 'b' && Migration185.shown_instances(resource).length == 1)
+        'would_185_remark' => yes(kase == OWN_REPRESENTATIVE_NOT_SHOWN && Migration185.shown_instances(resource).length == 1)
       )]
     end
 

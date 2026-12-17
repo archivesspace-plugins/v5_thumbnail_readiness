@@ -12,6 +12,7 @@ fr:
     scope_repository: Ce service d'archives uniquement
     _frontend:
       intro: "À exécuter avant la mise à niveau vers v5. Chaque rapport liste les notices dont les miniatures ou icônes changent avec la mise à niveau vers v5 et pour lesquelles la mise à niveau ne peut pas décider à votre place. Téléchargez le CSV sous Files, marquez vos choix avec Y et importez-le avec « v5 Thumbnail Readiness : appliquer les modifications »."
+      readme: "Documentation (README, en anglais) : ce que liste chaque rapport et que faire"
   v5_thumbnail_readiness_remediate_job:
     _singular: "v5 Thumbnail Readiness : appliquer les modifications"
     _plural: "v5 Thumbnail Readiness : appliquer les modifications"

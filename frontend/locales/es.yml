@@ -12,6 +12,7 @@ es:
     scope_repository: Solo este repositorio
     _frontend:
       intro: "Ejecútelo antes de actualizar a v5. Cada informe lista los registros cuyas miniaturas o iconos cambian con la actualización a v5 y sobre los que la actualización no puede decidir por usted. Descargue el CSV en Files, marque sus elecciones con Y y súbalo con «v5 Thumbnail Readiness: aplicar cambios»."
+      readme: "Documentación (README, en inglés): qué lista cada informe y qué hacer"
   v5_thumbnail_readiness_remediate_job:
     _singular: "v5 Thumbnail Readiness: aplicar cambios"
     _plural: "v5 Thumbnail Readiness: aplicar cambios"

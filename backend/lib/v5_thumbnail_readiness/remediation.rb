@@ -32,7 +32,7 @@ module V5ThumbnailReadiness
         reports = @rows.map { |row| row['report'] }.uniq
         raise ArgumentError, 'The file has no rows' if @rows.empty?
         raise ArgumentError, "The file is not a report of this plugin (column \"report\": #{reports.join(', ')})" unless reports.length == 1 && Reports::ALL.include?(reports.first)
-        raise ArgumentError, 'The resource cover report has nothing to apply: follow the workarounds in the README' if reports.first == Reports::RESOURCE_COVER
+        raise ArgumentError, "The resource cover report has nothing to apply: follow the workarounds in #{Reports.readme(Reports::RESOURCE_COVER)}" if reports.first == Reports::RESOURCE_COVER
 
         missing = Reports::COLUMNS[reports.first] - @rows.first.keys
         raise ArgumentError, "Columns missing: #{missing.join(', ')}" unless missing.empty?

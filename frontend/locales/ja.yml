@@ -12,6 +12,7 @@ ja:
     scope_repository: このリポジトリのみ
     _frontend:
       intro: "v5 へのアップグレード前に実行してください。各レポートには、v5 へのアップグレードでサムネイルまたはアイコンが変わり、アップグレードが自動では決められないレコードが一覧表示されます。「ファイル」から CSV をダウンロードし、選択した行に Y を入力して、「v5 Thumbnail Readiness：変更の適用」でアップロードしてください。"
+      readme: "ドキュメント（README、英語）：各レポートの内容と対応方法"
   v5_thumbnail_readiness_remediate_job:
     _singular: "v5 Thumbnail Readiness：変更の適用"
     _plural: "v5 Thumbnail Readiness：変更の適用"

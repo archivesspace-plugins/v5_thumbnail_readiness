@@ -60,9 +60,13 @@ def reps(title)
 end
 
 # Multiple thumbnails
-rows, raw = report('multiple_thumbnails')
+rows, raw, log = report('multiple_thumbnails')
 cases = by_record(rows).map { |title, list| [title, list.map { |r| r['case'] }.uniq.join] }.to_h
-check('multiple: cases', cases == {'Multi A' => 'a', '=Formula' => 'a', 'C1 data' => 'b', 'C3 link' => 'b', 'C4 unpublished' => 'b'}, cases.inspect)
+check('multiple: cases', cases == {'Multi A' => 'no_representative', '=Formula' => 'no_representative', 'C1 data' => 'representative_not_shown',
+                                   'C3 link' => 'representative_not_shown', 'C4 unpublished' => 'representative_not_shown'}, cases.inspect)
+check('multiple: log explains each case', log.include?('no_representative: 2 records. No representative instance') &&
+                                         log.include?('representative_not_shown: 3 records. The representative instance') &&
+                                         log.include?('v5_thumbnail_readiness#records-showing-several-thumbnails-or-icons'), log)
 check('multiple: formula title guarded', raw.include?("'=Formula"))
 
 edit = rows.map(&:dup)
@@ -97,13 +101,16 @@ result, = remediate([only_y], dry_run: false)
 check('multiple: deleted rows are fine', reps('C4 unpublished') == ['', 'Y'] && result.first['message'].include?('instead of'), [reps('C4 unpublished'), result.first].inspect)
 
 # Resource cover
-rows, = report('resource_cover')
+rows, _, log = report('resource_cover')
 cases = by_record(rows).map { |title, list| [title, list.first.values_at('case', 'competing_record_uri', 'would_185_remark')] }.to_h
 check('cover: cases', cases.keys.sort == ['Cover A', 'Cover B', 'Cover Earlier'] &&
-                      cases['Cover A'] == ['a', U['Cover A'], ''] && cases['Cover B'] == ['b', U['Cover B'], ''] &&
-                      cases['Cover Earlier'][0] == 'a', cases.inspect)
+                      cases['Cover A'] == ['upgrade_marks_competing', U['Cover A'], ''] &&
+                      cases['Cover B'] == ['own_representative_not_shown', U['Cover B'], ''] &&
+                      cases['Cover Earlier'][0] == 'upgrade_marks_competing', cases.inspect)
+check('cover: log explains each case', log.include?('upgrade_marks_competing: 2 records.') &&
+                                      log.include?('own_representative_not_shown: 1 record.'), log)
 status, log, = run_job('v5_thumbnail_readiness_remediate_job', {'dry_run' => true}, csv: CSV.generate { |c| c << rows.first.keys; rows.each { |r| c << r.values } })
-check('cover: nothing to apply', status == 'failed' && log.include?('nothing to apply'), log)
+check('cover: nothing to apply', status == 'failed' && log.include?('nothing to apply') && log.include?('#resources-whose-thumbnail-may-change'), log)
 
 # Publication mismatch
 

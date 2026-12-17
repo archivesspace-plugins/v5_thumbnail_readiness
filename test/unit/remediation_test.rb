@@ -60,7 +60,7 @@ class RemediationTest < Minitest::Test
 
   def multiple_row(do_id, current: false, choose: false, record_uri: ao_uri, lock_version: 5)
     Reports::COLUMNS[Reports::MULTIPLE_THUMBNAILS].map { |c| [c, ''] }.to_h.merge(
-      'report' => Reports::MULTIPLE_THUMBNAILS, 'case' => 'b', 'record_type' => 'archival_object',
+      'report' => Reports::MULTIPLE_THUMBNAILS, 'case' => Reports::REPRESENTATIVE_NOT_SHOWN, 'record_type' => 'archival_object',
       'record_uri' => record_uri, 'record_lock_version' => lock_version.to_s, 'instance_occurrence' => '1',
       'digital_object_uri' => do_uri(do_id), 'current_representative' => current ? 'Y' : '',
       'make_representative' => choose ? 'Y' : ''
