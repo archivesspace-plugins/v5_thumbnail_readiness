@@ -26,11 +26,11 @@ status = nil
 log = call.(:Get, "#{repos.last}/jobs/#{id}/log")
 check.('report job refuses on v5', status == 'failed' && log.include?('already upgraded to v5'), "#{status} #{log.lines.last(1).join.strip}")
 
-# resource => [archival object whose image it showed before the upgrade, listed by the resource cover report]
+# resource => [archival object whose image it showed before the upgrade, listed by the resource cover report, scenario]
 COVERS = {
-  'Cover A' => ['Cover A child', true], 'Cover B' => ['Cover B child', true], 'Cover Earlier' => ['Earlier cover', true],
-  'Cover icon' => ['Cover icon child', false], 'Cover B link' => ['Cover B link child', false],
-  'Earlier icon' => ['Earlier icon cover', false]
+  'Cover A' => ['Cover A child', true, 5], 'Cover B' => ['Cover B child', true, 5], 'Cover Earlier' => ['Earlier cover', true, 4],
+  'Cover icon' => ['Cover icon child', false, 5], 'Cover B link' => ['Cover B link child', false, 5],
+  'Earlier icon' => ['Earlier icon cover', false, 4]
 }.freeze
 titled = lambda do |type|
   repos.flat_map { |r| call.(:Get, "#{r}/#{type}?all_ids=true").map { |i| call.(:Get, "#{r}/#{type}/#{i}") } }
@@ -38,9 +38,9 @@ titled = lambda do |type|
 end
 resources = titled.('resources')
 aos = titled.('archival_objects')
-COVERS.each do |title, (cover, listed)|
+COVERS.each do |title, (cover, listed, scenario)|
   image = resources.fetch(title).dig('thumbnail', 'image_url')
   before = aos.fetch(cover).dig('thumbnail', 'image_url')
-  check.("v5 thumbnail of #{title} #{listed ? 'changed' : 'kept'}", !before.nil? && (image != before) == listed, "#{image.inspect} (was #{before.inspect})")
+  check.("[Scenario #{scenario}] v5 thumbnail of #{title} #{listed ? 'changed' : 'kept'}", !before.nil? && (image != before) == listed, "#{image.inspect} (was #{before.inspect})")
 end
 exit(failures.zero? ? 0 : 1)

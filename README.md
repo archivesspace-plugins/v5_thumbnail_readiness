@@ -115,7 +115,7 @@ Possible only through the API. The upgrade keeps the first; to keep another, put
 `test/unit/`: RSpec specs of the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+).
 The changes run against an in-memory SQLite database and are skipped without the `sequel` and `sqlite3` gems
 (`jdbc-sqlite3` on JRuby). Examples are grouped under the numbered scenarios of the ANW-3070 specification
-("Scenario 1" to "Scenario 11"):
+("Scenario 1" to "Scenario 11"); the release checks carry the same numbers:
 
     rspec test/unit
 
