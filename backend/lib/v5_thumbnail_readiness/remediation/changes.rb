@@ -1,5 +1,5 @@
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # Applies the marked rows of one report; rows are [row number, row] pairs
     class Changes
       attr_reader :warnings

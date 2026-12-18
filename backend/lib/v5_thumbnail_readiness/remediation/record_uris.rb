@@ -1,5 +1,5 @@
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # Record URIs of the CSV <=> table ids
     class RecordUris
       def initialize(db)

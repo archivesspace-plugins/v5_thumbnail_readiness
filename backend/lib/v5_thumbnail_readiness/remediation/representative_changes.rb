@@ -1,7 +1,7 @@
 require_relative 'changes'
 
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # multiple_thumbnails and accession_representatives: one Y per record makes that instance the only
     # representative one
     class RepresentativeChanges < Changes
@@ -44,7 +44,7 @@ module V5ThumbnailReadiness
 
         replaced = current - [instance_key(chosen)]
         done = "#{instance_key(chosen)} representative#{replaced.empty? ? '' : " instead of #{replaced.join(', ')}"}"
-        @writer.lock!(table, record_id, rows.first[1]['record_lock_version'])
+        @writer.bump_lock_version!(table, record_id, rows.first[1]['record_lock_version'])
         return [:changed, "would make #{done}"] if @writer.dry_run?
 
         db[:instance].where(fk => record_id).update(:is_representative => nil)

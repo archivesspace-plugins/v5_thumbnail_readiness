@@ -1,11 +1,11 @@
 require_relative 'record_uris'
 
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass today's
     # validation. Changed records get a new lock version and system_mtime, so they are reindexed.
     class Writer
-      class LockError < StandardError; end
+      class StaleRecordError < StandardError; end
 
       attr_reader :db, :uris, :changed_uris
 
@@ -37,20 +37,21 @@ module V5ThumbnailReadiness
         end
         @pending_bumps.each { |key| @bumps[key] += 1 } if outcome.first == :changed && !@dry_run
         [outcome[0] == :changed && @dry_run ? 'would change' : outcome[0].to_s, outcome[1]]
-      rescue LockError => e
+      rescue StaleRecordError => e
         ['skipped', e.message]
       rescue StandardError => e
         ['error', "#{e.class}: #{e.message}"]
       end
 
-      # Fails unless the lock version is the one in the report, plus this run's own earlier changes (a digital
-      # object published here, then one of its file versions unpublished); bumps it
-      def lock!(table, id, expected)
-        expected = Integer(expected) + @bumps[[table, id]]
+      # ArchivesSpace's optimistic locking, as one UPDATE: bumps the lock version if it is still the one in the
+      # report (plus this run's own earlier bumps: a digital object published here, then one of its file
+      # versions unpublished), else raises StaleRecordError
+      def bump_lock_version!(table, id, reported)
+        expected = Integer(reported) + @bumps[[table, id]]
         updated = @db[table].where(:id => id, :lock_version => expected)
                     .update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now, :user_mtime => now,
                             :last_modified_by => @username)
-        raise LockError, "#{@uris.uri_for(table, id)} changed since the report (lock version)" unless updated == 1
+        raise StaleRecordError, "#{@uris.uri_for(table, id)} changed since the report (lock version)" unless updated == 1
 
         @pending_bumps << [table, id]
       end

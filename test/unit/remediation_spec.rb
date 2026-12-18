@@ -13,7 +13,7 @@ rescue LoadError, StandardError => e
 end
 require_relative '../../backend/lib/v5_thumbnail_readiness/remediation' if SQLITE_URL
 
-RSpec.describe 'V5ThumbnailReadiness::Remediation' do
+RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
   let(:reports) { V5ThumbnailReadiness::Reports }
 
   before(:all) { skip('sequel and sqlite3 gems missing') unless SQLITE_URL }
@@ -70,7 +70,7 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation' do
   end
 
   def apply(rows, dry_run: false)
-    V5ThumbnailReadiness::Remediation.new(@db, rows, username: 'tester', dry_run: dry_run).run
+    V5ThumbnailReadiness::Remediation::Upload.new(@db, rows, username: 'tester', dry_run: dry_run).run
   end
 
   def representatives

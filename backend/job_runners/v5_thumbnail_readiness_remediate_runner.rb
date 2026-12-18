@@ -16,7 +16,7 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
 
     DB.open(false) do |db|
       V5ThumbnailReadiness.check_schema!(db)
-      remediation = V5ThumbnailReadiness::Remediation.new(db, rows, :username => @job.owner.username, :dry_run => dry_run)
+      remediation = V5ThumbnailReadiness::Remediation::Upload.new(db, rows, :username => @job.owner.username, :dry_run => dry_run)
       log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{V5ThumbnailReadiness.count(rows.length, 'row')}")
       remediation.run
 

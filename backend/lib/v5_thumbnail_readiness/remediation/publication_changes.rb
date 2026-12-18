@@ -1,7 +1,7 @@
 require_relative 'changes'
 
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # publication_mismatch: publish or unsuppress digital objects and components, unpublish file versions
     class PublicationChanges < Changes
       def apply(rows)
@@ -41,7 +41,7 @@ module V5ThumbnailReadiness
         changes[:suppressed] = 0 if unsuppress && current[:suppressed] == 1
         return [:unchanged, 'already published and unsuppressed'] if changes.empty?
 
-        @writer.lock!(table, id, row['hidden_record_lock_version'])
+        @writer.bump_lock_version!(table, id, row['hidden_record_lock_version'])
         links = changes.key?(:suppressed) && table == :digital_object ? suppressed_links(id) : []
         done = changes.keys.map { |k| k == :publish ? 'published' : 'unsuppressed' }.join(' and ')
         done += " with #{links.length} instance link#{links.length == 1 ? '' : 's'}" unless links.empty?
@@ -84,7 +84,7 @@ module V5ThumbnailReadiness
         return [:error, "file version #{id} does not belong to #{do_uri}"] unless do_id == id_from_uri(do_uri, :digital_object)
         return [:unchanged, "file version #{id} already unpublished"] unless fv[:publish] == 1
 
-        @writer.lock!(owner_table, owner_id, owner_lock_version)
+        @writer.bump_lock_version!(owner_table, owner_id, owner_lock_version)
         return [:changed, "file version #{id} would be unpublished"] if @writer.dry_run?
 
         db[:file_version].where(:id => id).update(:publish => 0)

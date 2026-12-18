@@ -1,5 +1,5 @@
 module V5ThumbnailReadiness
-  class Remediation
+  module Remediation
     # status: changed (would change in a dry run), unchanged, skipped, error
     Result = Struct.new(:row_numbers, :status, :message, keyword_init: true)
 
