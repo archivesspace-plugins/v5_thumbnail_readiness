@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: >
           docker run --rm -v "$PWD:/p" -w /p ${{ matrix.image }} sh -c
-          'gem install --no-document ${{ matrix.gems }} && ruby -Itest/unit -e "Dir[\"test/unit/*_test.rb\"].each { |f| require \"./#{f}\" }"'
+          'gem install --no-document rspec ${{ matrix.gems }} && rspec test/unit'
 
   releases:
     runs-on: ubuntu-latest

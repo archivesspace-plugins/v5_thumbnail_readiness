@@ -1,5 +1,5 @@
-# Unit tests without ArchivesSpace: ruby -Itest/unit -e 'Dir["test/unit/*_test.rb"].each { |f| require "./#{f}" }'
-require 'minitest/autorun'
+# Specs without ArchivesSpace: rspec test/unit
+# "Scenario N": the numbered Use Cases/Behavior Scenarios of the ANW-3070 specification
 require_relative '../../backend/lib/v5_thumbnail_readiness/reports'
 require_relative '../../backend/lib/v5_thumbnail_readiness/csv_file'
 
@@ -54,4 +54,9 @@ module Builders
   def resource(instances = [])
     record(:resource, instances)
   end
+end
+
+RSpec.configure do |config|
+  config.include Builders
+  config.disable_monkey_patching!
 end

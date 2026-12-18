@@ -112,11 +112,12 @@ Possible only through the API. The upgrade keeps the first; to keep another, put
 
 ## Testing
 
-`test/unit/`: the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+). The changes run
-against an in-memory SQLite database and are skipped without the `sequel` and `sqlite3` gems (`jdbc-sqlite3`
-on JRuby):
+`test/unit/`: RSpec specs of the rules and the changes, without ArchivesSpace (any Ruby 2.5+ or JRuby 9.2+).
+The changes run against an in-memory SQLite database and are skipped without the `sequel` and `sqlite3` gems
+(`jdbc-sqlite3` on JRuby). Examples are grouped under the numbered scenarios of the ANW-3070 specification
+("Scenario 1" to "Scenario 11"):
 
-    ruby -Itest/unit -e 'Dir["test/unit/*_test.rb"].each { |f| require "./#{f}" }'
+    rspec test/unit
 
 `test/releases/run.sh`: Docker. Seeds the cases of the specification (`seed.rb`) through the API of each
 release, runs both jobs and checks the CSVs and records. Then it upgrades the last database with v5
