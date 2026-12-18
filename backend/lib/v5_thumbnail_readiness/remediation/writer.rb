@@ -1,0 +1,81 @@
+require_relative 'record_uris'
+
+module V5ThumbnailReadiness
+  class Remediation
+    # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass today's
+    # validation. Changed records get a new lock version and system_mtime, so they are reindexed.
+    class Writer
+      class LockError < StandardError; end
+
+      attr_reader :db, :uris, :changed_uris
+
+      def initialize(db, username:, dry_run:)
+        @db = db
+        @uris = RecordUris.new(db)
+        @username = username
+        @dry_run = dry_run
+        @changed_uris = []
+        @bumps = Hash.new(0)
+      end
+
+      def dry_run?
+        @dry_run
+      end
+
+      def now
+        @now ||= Time.now
+      end
+
+      # The block returns [status symbol, message]. Dry runs and records that are not changed roll back.
+      # Returns [status, message] as the result CSV shows them.
+      def transaction
+        outcome = nil
+        @pending_bumps = []
+        @db.transaction(:savepoint => true) do
+          outcome = yield
+          raise Sequel::Rollback if @dry_run || outcome.first != :changed
+        end
+        @pending_bumps.each { |key| @bumps[key] += 1 } if outcome.first == :changed && !@dry_run
+        [outcome[0] == :changed && @dry_run ? 'would change' : outcome[0].to_s, outcome[1]]
+      rescue LockError => e
+        ['skipped', e.message]
+      rescue StandardError => e
+        ['error', "#{e.class}: #{e.message}"]
+      end
+
+      # Fails unless the lock version is the one in the report, plus this run's own earlier changes (a digital
+      # object published here, then one of its file versions unpublished); bumps it
+      def lock!(table, id, expected)
+        expected = Integer(expected) + @bumps[[table, id]]
+        updated = @db[table].where(:id => id, :lock_version => expected)
+                    .update(:lock_version => Sequel.+(:lock_version, 1), :system_mtime => now, :user_mtime => now,
+                            :last_modified_by => @username)
+        raise LockError, "#{@uris.uri_for(table, id)} changed since the report (lock version)" unless updated == 1
+
+        @pending_bumps << [table, id]
+      end
+
+      # Reindex the record, and for an archival object its resource (its cover may come from the tree)
+      def touch_record(table, id)
+        @db[table].where(:id => id).update(:system_mtime => now)
+        @changed_uris << @uris.uri_for(table, id)
+        return unless table == :archival_object
+
+        @db[:resource].where(:id => @db[:archival_object].where(:id => id).select(:root_record_id)).update(:system_mtime => now)
+      end
+
+      # A digital object or component changed: reindex it and every record with an instance of its digital object
+      def touch_digital_record(table, id)
+        do_id = table == :digital_object ? id : @db[:digital_object_component].where(:id => id).get(:root_record_id)
+        @db[:digital_object].where(:id => do_id).update(:system_mtime => now)
+        @changed_uris << @uris.uri_for(table, id)
+        links = @db[:instance].join(:instance_do_link_rlshp, :instance_id => :id)
+                  .where(Sequel.qualify(:instance_do_link_rlshp, :digital_object_id) => do_id)
+                  .select(:resource_id, :archival_object_id, :accession_id).all
+        %i[resource archival_object accession].each do |t|
+          links.map { |l| l[:"#{t}_id"] }.compact.uniq.each { |record_id| touch_record(t, record_id) }
+        end
+      end
+    end
+  end
+end
