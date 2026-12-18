@@ -120,9 +120,9 @@ The changes run against an in-memory SQLite database and are skipped without the
     rspec test/unit
 
 `test/releases/run.sh`: Docker. Seeds the cases of the specification (`seed.rb`) through the API of each
-release, runs both jobs and checks the CSVs and records. Then it upgrades the last database with v5
-(`v5.rb`): the jobs must refuse it, and the test resources must show a new thumbnail exactly when the
-resource cover report listed them.
+release, runs both jobs and checks the CSVs and records (`check.rb`, one file per report in `checks/`).
+Then it upgrades the last database with v5 (`v5.rb`): the jobs must refuse it, and the test resources must
+show a new thumbnail exactly when the resource cover report listed them.
 
     test/releases/run.sh                  # 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1
     test/releases/run.sh 4.2.1            # one release
