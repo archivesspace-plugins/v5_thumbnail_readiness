@@ -13,7 +13,8 @@ cd "$(dirname "$0")"
 PROJECT=${TEST_PROJECT:-v5_thumbnail_readiness_test}
 DC=(docker compose -p "$PROJECT")
 V5=5.0.0-RC1
-sql() { "${DC[@]}" exec -T db mysql -uroot -p123456 -N "$@" 2>/dev/null; }
+# Over TCP: the server MySQL runs while it sets up a new volume only listens on its socket
+sql() { "${DC[@]}" exec -T -e MYSQL_PWD=123456 db mysql -h127.0.0.1 -uroot -N "$@"; }
 
 wait_for() { # url, label
   printf 'Waiting for %s ' "$2"
@@ -34,9 +35,11 @@ wait_for() { # url, label
 start_version() {
   local version=$1 db_name=$2 keep=${3:-}
   "${DC[@]}" up -d db
-  until sql -e 'select 1' >/dev/null; do sleep 2; done
-  sql -e "GRANT ALL ON *.* TO 'as'@'%'"
-  [[ $keep == keep ]] || sql -e "DROP DATABASE IF EXISTS $db_name; CREATE DATABASE $db_name CHARACTER SET utf8mb4"
+  until sql -e 'select 1' >/dev/null 2>&1; do sleep 2; done
+  # set -e does not apply here (callers run this in an if)
+  sql -e "GRANT ALL ON *.* TO 'as'@'%'" || { echo "MySQL: granting the as user failed"; return 1; }
+  [[ $keep == keep ]] || sql -e "DROP DATABASE IF EXISTS $db_name; CREATE DATABASE $db_name CHARACTER SET utf8mb4" ||
+    { echo "MySQL: creating $db_name failed"; return 1; }
   "${DC[@]}" rm -sf app solr >/dev/null 2>&1 || true
   ASPACE_VERSION=$version DB_NAME=$db_name "${DC[@]}" up -d solr app
   wait_for http://localhost:8089/ "ArchivesSpace $version"
