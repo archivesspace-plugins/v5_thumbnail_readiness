@@ -1,12 +1,12 @@
 module V5ThumbnailReadiness
   module Remediation
-    # status: changed (would change in a dry run), unchanged, skipped, error
+    # status: changed (would change in a dry run), unchanged, skipped, canceled, error
     Result = Struct.new(:row_numbers, :status, :message, keyword_init: true)
 
     # The results of one upload, by row number (header = 1)
     class Results
       # Worst first
-      STATUS_ORDER = ['error', 'skipped', 'changed', 'would change', 'unchanged'].freeze
+      STATUS_ORDER = ['error', 'skipped', 'canceled', 'changed', 'would change', 'unchanged'].freeze
 
       def initialize
         @list = []

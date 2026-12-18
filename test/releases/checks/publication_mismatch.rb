@@ -34,8 +34,10 @@ older_do = call(:Get, U['Mismatch older'])['instances'].first['digital_object'][
 check('[Scenario 7] mismatch: digital object unsuppressed', call(:Get, older_do)['suppressed'] == false)
 login(viewer, viewer_password)
 links_after = viewer_links.('Mismatch older')
+subjects_after = call(:Get, older_do)['subjects'].length
 login('admin', 'admin')
 check('[Scenario 7] mismatch: instance link unsuppressed for viewers', [links_before, links_after] == [1, 2], [links_before, links_after].inspect)
+check('[Scenario 7] mismatch: subject link unsuppressed for viewers', subjects_after == 1, subjects_after)
 wrong = result.find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
 check('mismatch: file version of another digital object rejected', wrong['result'] == 'error' && wrong['message'].include?('does not belong'), wrong.inspect)
 check('mismatch: that file version still published', call(:Get, mm_rep_do)['file_versions'].first['publish'] == true)
@@ -47,7 +49,15 @@ result, = remediate([stale], dry_run: false)
 check('mismatch: unpublish not applied when the digital object changed', result.first['result'] == 'error' && result.first['message'].include?('run the report again'), result.first.inspect)
 fresh = report('publication_mismatch')[0].find { |r| TITLE[r['record_uri']] == 'Mismatch unpublish' }
 result, = remediate([fresh.merge('unpublish_file_version' => 'Y')], dry_run: false)
-check('[Scenario 7] mismatch: file version unpublished', result.first['result'] == 'changed' && call(:Get, U['mm-unpub'])['file_versions'].first['publish'] == false, result.first.inspect)
+unpublished = call(:Get, U['mm-unpub'])
+check('[Scenario 7] mismatch: file version unpublished', result.first['result'] == 'changed' && unpublished['file_versions'].first['publish'] == false &&
+      unpublished['file_versions'].first['is_representative'] == false, [result.first, unpublished['file_versions']].inspect)
+saved = begin
+  call(:Post, U['mm-unpub'], unpublished)
+rescue RuntimeError => e
+  e.message
+end
+check('mismatch: digital object still saves after the unpublish', saved.is_a?(Hash), saved)
 check('[Scenario 7] mismatch: component published, parent left suppressed', call(:Get, U['mm-child'])['publish'] == true && call(:Get, U['mm-parent'])['suppressed'] == true)
 check('[Scenario 7] mismatch: warning for the component image', log.include?("Warning: #{U['Mismatch component']}"), log)
 again, = report('publication_mismatch')

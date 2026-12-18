@@ -23,6 +23,8 @@ module V5ThumbnailReadiness
       # Each group of rows is checked and changed in its own transaction, so a stale record is skipped and
       # the others go ahead
       def change(rows, &block)
+        return result(rows, 'canceled', 'not applied: the job was canceled') if @writer.canceled?
+
         @results.add(rows, *@writer.transaction(&block))
       end
 

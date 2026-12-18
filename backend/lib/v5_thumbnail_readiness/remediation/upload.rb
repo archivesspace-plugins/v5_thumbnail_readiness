@@ -12,10 +12,11 @@ module V5ThumbnailReadiness
     class Upload
       attr_reader :warnings
 
-      def initialize(db, rows, username:, dry_run:)
+      # canceled: see Writer
+      def initialize(db, rows, username:, dry_run:, canceled: nil)
         @rows = rows
         @results = Results.new
-        @writer = Writer.new(db, username: username, dry_run: dry_run)
+        @writer = Writer.new(db, username: username, dry_run: dry_run, canceled: canceled)
         @warnings = []
       end
 

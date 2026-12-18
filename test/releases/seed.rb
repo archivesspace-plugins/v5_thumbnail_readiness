@@ -49,9 +49,10 @@ end
 
 DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='.freeze
 
-def dobj(title, file_versions = [], publish: true, suppressed: false, repo: R)
+def dobj(title, file_versions = [], publish: true, suppressed: false, repo: R, subjects: [])
   uri = call(:Post, "#{repo}/digital_objects", 'title' => title, 'digital_object_id' => "#{title}-#{rand(1_000_000)}",
-                                             'publish' => publish, 'file_versions' => file_versions)['uri']
+                                             'publish' => publish, 'file_versions' => file_versions,
+                                             'subjects' => subjects.map { |s| {'ref' => s} })['uri']
   call(:Post, "#{uri}/suppressed?suppressed=true") if suppressed
   uri
 end
@@ -99,13 +100,16 @@ U['C3 link'] = ao(main, 'C3 link', [inst(dobj('c3', [link(7)]), rep: true), inst
 U['C4 unpublished'] = ao(main, 'C4 unpublished', [inst(dobj('c4', [img(9, publish: false)]), rep: true), inst(dobj('c4-other', [img(10)]))])
 U['Rep ok'] = ao(main, 'Rep ok', [inst(dobj('rep-ok', [img(11)]), rep: true), inst(dobj('rep-ok-other', [img(12)]))])
 U['Mismatch rep'] = ao(main, 'Mismatch rep', [inst(dobj('mm-rep', [img(13)], publish: false), rep: true)])
-U['Mismatch older'] = ao(main, 'Mismatch older', [inst(dobj('mm-older', [img(14)], suppressed: true)), inst(dobj('mm-older-2', [img(15)]))])
+subject = call(:Post, '/subjects', 'source' => 'local', 'vocabulary' => '/vocabularies/1',
+                                  'terms' => [{'term' => "mm-subject #{rand(1_000_000)}", 'term_type' => 'topical', 'vocabulary' => '/vocabularies/1'}])['uri']
+U['Mismatch older'] = ao(main, 'Mismatch older', [inst(dobj('mm-older', [img(14)], suppressed: true, subjects: [subject])),
+                                                  inst(dobj('mm-older-2', [img(15)]))])
 mm_do = dobj('mm-component')
 parent = component(mm_do, 'mm-parent', [], suppressed: true)
 U['mm-child'] = component(mm_do, 'mm-child', [img(16, rep: true)], parent: parent, publish: false)
 U['mm-parent'] = parent
 U['Mismatch component'] = ao(main, 'Mismatch component', [inst(mm_do, rep: true)])
-U['mm-unpub'] = dobj('mm-unpub', [img(17)], publish: false)
+U['mm-unpub'] = dobj('mm-unpub', [img(17, rep: true)], publish: false)
 U['Mismatch unpublish'] = ao(main, 'Mismatch unpublish', [inst(U['mm-unpub'], rep: true), inst(dobj('mm-unpub-2', [img(18)]))])
 
 U['Cover A'] = resource('Cover A', [inst(dobj('cover-a-own', [img(20)]))])

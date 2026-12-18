@@ -35,7 +35,11 @@ wait_for() { # url, label
 start_version() {
   local version=$1 db_name=$2 keep=${3:-}
   "${DC[@]}" up -d db
-  until sql -e 'select 1' >/dev/null 2>&1; do sleep 2; done
+  local deadline=$((SECONDS + 600))
+  until sql -e 'select 1' >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || { echo "MySQL did not start:"; "${DC[@]}" logs --tail 40 db; return 1; }
+    sleep 2
+  done
   # set -e does not apply here (callers run this in an if)
   sql -e "GRANT ALL ON *.* TO 'as'@'%'" || { echo "MySQL: granting the as user failed"; return 1; }
   [[ $keep == keep ]] || sql -e "DROP DATABASE IF EXISTS $db_name; CREATE DATABASE $db_name CHARACTER SET utf8mb4" ||

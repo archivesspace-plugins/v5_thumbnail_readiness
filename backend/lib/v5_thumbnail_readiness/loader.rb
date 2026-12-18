@@ -1,4 +1,5 @@
 require 'json'
+require 'set'
 require_relative 'model'
 
 module V5ThumbnailReadiness
@@ -48,11 +49,13 @@ module V5ThumbnailReadiness
 
     def records(type, ids)
       instances = instances_by_record(type, ids)
+      marked = Set.new(@db[:instance].where(:"#{type}_id" => ids, :is_representative => 1).select_map(:"#{type}_id"))
       @db[type].where(:id => ids).order(:id).select(*record_columns(type)).map do |row|
         Record.new(type: type, id: row[:id], repo_id: row[:repo_id], title: title(type, row),
                    identifier: identifier(type, row), publish: row[:publish] == 1, suppressed: row[:suppressed] == 1,
                    lock_version: row[:lock_version], parent_id: row[:parent_id], position: row[:position],
-                   root_record_id: row[:root_record_id], instances: instances.fetch(row[:id], []))
+                   root_record_id: row[:root_record_id], instances: instances.fetch(row[:id], []),
+                   any_representative: marked.include?(row[:id]))
       end
     end
 

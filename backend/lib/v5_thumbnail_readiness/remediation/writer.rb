@@ -3,17 +3,20 @@ require_relative 'record_uris'
 module V5ThumbnailReadiness
   module Remediation
     # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass today's
-    # validation. Changed records get a new lock version and system_mtime, so they are reindexed.
+    # validation; unsuppressing goes through ArchivesSpace. Changed records get a new lock version and
+    # system_mtime, so they are reindexed.
     class Writer
       class StaleRecordError < StandardError; end
 
       attr_reader :db, :uris, :changed_uris
 
-      def initialize(db, username:, dry_run:)
+      # canceled: called between records; once it returns true, nothing more is written
+      def initialize(db, username:, dry_run:, canceled: nil)
         @db = db
         @uris = RecordUris.new(db)
         @username = username
         @dry_run = dry_run
+        @canceled = canceled
         @changed_uris = []
         @bumps = Hash.new(0)
       end
@@ -22,8 +25,13 @@ module V5ThumbnailReadiness
         @dry_run
       end
 
+      def canceled?
+        @was_canceled ||= !!(@canceled && @canceled.call)
+      end
+
+      # Each write its own time: records commit one by one, and the indexers only look back 30 seconds
       def now
-        @now ||= Time.now
+        Time.now
       end
 
       # The block returns [status symbol, message]. Dry runs and records that are not changed roll back.
@@ -54,6 +62,14 @@ module V5ThumbnailReadiness
         raise StaleRecordError, "#{@uris.uri_for(table, id)} changed since the report (lock version)" unless updated == 1
 
         @pending_bumps << [table, id]
+      end
+
+      # ArchivesSpace's own unsuppress, as the staff interface's button: the record, its components and all its
+      # relationships (instance links, agents, subjects, events)
+      def unsuppress!(table, id)
+        model = {:digital_object => ::DigitalObject, :digital_object_component => ::DigitalObjectComponent}.fetch(table)
+        record = model.any_repo.filter(:id => id).first
+        ::RequestContext.open(:repo_id => record.repo_id) { record.set_suppressed(false) }
       end
 
       # Reindex the record, and for an archival object its resource (its cover may come from the tree)

@@ -11,6 +11,9 @@ RSpec.describe V5ThumbnailReadiness::Migration185 do
     shared = digital_object([image])
     expect(described_class.marks?(ao([instance(shared), instance(shared)]))).to be(false)
     expect(described_class.marks?(ao([instance(digital_object([link]), rep: true)]))).to be(false)
+    with_marked_container = ao([instance(digital_object([link]))])
+    with_marked_container.any_representative = true
+    expect(described_class.marks?(with_marked_container)).to be(false)
   end
 
   it 'counts only published, unsuppressed digital objects with a published http, https or data: file version' do

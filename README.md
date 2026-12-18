@@ -45,9 +45,11 @@ writes nothing, and its result CSV (the second file under Files) says for each r
 changed, left unchanged, skipped or rejected, and why. Then run it again without Dry run.
 
 - A record edited since the report is skipped (its lock version changed). Run the report again for it.
-- Rows without `Y` change nothing and may be deleted. Extra columns you add are ignored; do not change the others.
-- Changed records are reindexed. Every change is plain database writes to the flags shown in the
-  report, so the records' other data and their instance ids stay as they are.
+- Rows without `Y` change nothing and may be deleted or cleared. Extra columns you add are ignored; do not
+  change the others. A result CSV can be uploaded again, for example the dry run's for the real run.
+- Changed records are reindexed. Changes are plain database writes to the flags shown in the report, so
+  the records' other data and their instance ids stay as they are; unsuppressing is the exception (below).
+- Canceling the job stops it between records: the result CSV marks the rows not applied as `canceled`.
 - Back up the database first, as for any batch change.
 
 ### Records showing several thumbnails or icons
@@ -96,14 +98,14 @@ suppressed. This version shows them; v5 does not. One row per unpublished or sup
 image's chain: the digital object, and for an image from a component, the component and its parents.
 
 Editable: `publish`, `unsuppress` (that row's digital object or component), `unpublish_file_version`
-(the file version shown, to stop showing the image now too). Only what you mark changes: publishing a
-component does not publish its parents. Suppressing a digital object in the staff interface also
-suppressed its links from records, so unsuppressing it here unsuppresses those links too, except from
-records that are suppressed themselves. Its components stay as they are; when the image comes from a
-component, that component and its parents have rows of their own. When a marked image would still not show in v5, the log says so.
+(the file version shown, to stop showing the image now too). Publishing sets only that record's own flag:
+publishing a component does not publish its parents. Unsuppressing does what **Unsuppress** in the staff
+interface does, as suppressing did: the record, its components and all its links (from records, to agents,
+subjects and events). When a marked image would still not show in v5, the log says so.
 A file version is unpublished only if it still belongs to the row's digital object and that digital
-object (or component) is unchanged since the report. A row marked both ways gets both messages, under the
-worse of the two results.
+object (or component) is unchanged since the report; if it was representative, it no longer is, since
+ArchivesSpace saves no unpublished representative file version. A row marked both ways gets both
+messages, under the worse of the two results.
 
 ### Accessions with more than one representative instance
 

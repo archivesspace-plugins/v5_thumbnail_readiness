@@ -12,3 +12,4 @@ check('job types registered', (%w[v5_thumbnail_readiness_report_job v5_thumbnail
 end
 
 puts @failures.zero? ? 'ALL PASSED' : "#{@failures} FAILED"
+exit(@failures.zero? ? 0 : 1)

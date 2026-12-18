@@ -26,11 +26,14 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
     end
     @db.create_table(:digital_object) { primary_key :id; Integer :repo_id; Integer :publish; Integer :suppressed, default: 0; mtimes.(self) }
     @db.create_table(:digital_object_component) do
-      primary_key :id; Integer :repo_id; Integer :root_record_id; Integer :publish; Integer :suppressed, default: 0; mtimes.(self)
+      primary_key :id; Integer :repo_id; Integer :root_record_id; Integer :parent_id; Integer :publish; Integer :suppressed, default: 0
+      mtimes.(self)
     end
     @db.create_table(:instance) { primary_key :id; Integer :resource_id; Integer :archival_object_id; Integer :accession_id; Integer :is_representative }
     @db.create_table(:instance_do_link_rlshp) { primary_key :id; Integer :instance_id; Integer :digital_object_id; Integer :suppressed, default: 0; Time :system_mtime }
-    @db.create_table(:file_version) { primary_key :id; Integer :digital_object_id; Integer :digital_object_component_id; Integer :publish }
+    @db.create_table(:file_version) do
+      primary_key :id; Integer :digital_object_id; Integer :digital_object_component_id; Integer :publish; Integer :is_representative
+    end
 
     @resource = @db[:resource].insert(repo_id: 2, lock_version: 0)
     @ao = @db[:archival_object].insert(repo_id: 2, root_record_id: @resource, lock_version: 5)
@@ -69,8 +72,8 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
     )
   end
 
-  def apply(rows, dry_run: false)
-    V5ThumbnailReadiness::Remediation::Upload.new(@db, rows, username: 'tester', dry_run: dry_run).run
+  def apply(rows, dry_run: false, canceled: nil)
+    V5ThumbnailReadiness::Remediation::Upload.new(@db, rows, username: 'tester', dry_run: dry_run, canceled: canceled).run
   end
 
   def representatives
@@ -200,25 +203,71 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
       ).merge(marks)
     end
 
-    def file_version_row(do_id)
-      @db[:file_version].insert(digital_object_id: do_id, publish: 1)
+    def file_version_row(do_id, rep: false)
+      @db[:file_version].insert(digital_object_id: do_id, publish: 1, is_representative: rep ? 1 : nil)
+    end
+
+    # ArchivesSpace's set_suppressed is not here: record the calls
+    let(:unsuppressed) { [] }
+
+    before do
+      calls = unsuppressed
+      allow_any_instance_of(V5ThumbnailReadiness::Remediation::Writer).to receive(:unsuppress!) do |writer, table, id|
+        calls << [table, id]
+        writer.db[table].where(id: id).update(suppressed: 0)
+      end
+    end
+
+    def component_row(do_id, parent: nil, suppressed: 0)
+      id = @db[:digital_object_component].insert(repo_id: 2, root_record_id: do_id, parent_id: parent, publish: 1, suppressed: suppressed, lock_version: 1)
+      ["/repositories/2/digital_object_components/#{id}", id]
+    end
+
+    def component_hidden_row(do_id, fv_id, uri, marks = {})
+      mismatch_row(do_id, fv_id, marks).merge('image_path' => 'representative', 'hidden_record_uri' => uri,
+                                              'hidden_record_type' => 'digital_object_component', 'hidden_record_lock_version' => '1',
+                                              'hidden_record_published' => 'true', 'hidden_record_suppressed' => 'true')
     end
 
     describe 'Scenario 7: publish or unsuppress, and unpublish file versions' do
-      it 'unsuppresses the links of records that are not suppressed themselves' do
+      it "unsuppresses through ArchivesSpace's own unsuppress" do
         hidden = digital_object_row(suppressed: 1)
         fv = file_version_row(hidden)
-        instance_row(@ao, hidden)
-        suppressed_ao = @db[:archival_object].insert(repo_id: 2, root_record_id: @resource, suppressed: 1)
-        instance_row(suppressed_ao, hidden)
-        @db[:instance_do_link_rlshp].where(digital_object_id: hidden).update(suppressed: 1)
-
         result = apply([mismatch_row(hidden, fv, {'unsuppress' => 'Y'})])
-        expect(result.results.first.status).to eq('changed')
-        expect(@db[:digital_object].where(id: hidden).get(:suppressed)).to eq(0)
-        links = @db[:instance_do_link_rlshp].join(:instance, id: :instance_id).where(digital_object_id: hidden)
-        link_suppressed = links.select(:archival_object_id, Sequel.qualify(:instance_do_link_rlshp, :suppressed).as(:link_suppressed))
-        expect(link_suppressed.to_hash(:archival_object_id, :link_suppressed)).to eq(@ao => 0, suppressed_ao => 1)
+        expect(statuses(result)).to eq([['changed', 'unsuppressed with its components and links']])
+        expect(unsuppressed).to eq([[:digital_object, hidden]])
+        expect(@db[:digital_object].where(id: hidden).get(:lock_version)).to eq(2)
+      end
+
+      it 'does not unsuppress in a dry run' do
+        hidden = digital_object_row(suppressed: 1)
+        result = apply([mismatch_row(hidden, file_version_row(hidden), {'unsuppress' => 'Y'})], dry_run: true)
+        expect(statuses(result)).to eq([['would change', 'would be unsuppressed with its components and links']])
+        expect(unsuppressed).to be_empty
+      end
+
+      it 'unpublishes a representative file version and clears the flag' do
+        hidden = digital_object_row(publish: 0)
+        fv = file_version_row(hidden, rep: true)
+        result = apply([mismatch_row(hidden, fv, {'unpublish_file_version' => 'Y'})])
+        expect(statuses(result)).to eq([['changed', "file version #{fv} unpublished and no longer representative"]])
+        expect(@db[:file_version].where(id: fv).select(:publish, :is_representative).first).to eq(publish: 0, is_representative: nil)
+      end
+
+      it 'counts a component as unsuppressed with its digital object or an ancestor' do
+        hidden = digital_object_row(suppressed: 1)
+        fv = file_version_row(hidden)
+        parent_uri, parent = component_row(hidden, suppressed: 1)
+        child_uri, = component_row(hidden, parent: parent, suppressed: 1)
+        with_do = apply([mismatch_row(hidden, fv, {'unsuppress' => 'Y'}).merge('image_path' => 'representative'),
+                         component_hidden_row(hidden, fv, child_uri), component_hidden_row(hidden, fv, parent_uri)], dry_run: true)
+        expect(with_do.warnings).to be_empty
+        only_child = apply([component_hidden_row(hidden, fv, child_uri, 'unsuppress' => 'Y'), component_hidden_row(hidden, fv, parent_uri)],
+                           dry_run: true)
+        expect(only_child.warnings.join).to include("still won't show in v5")
+        only_parent = apply([component_hidden_row(hidden, fv, child_uri), component_hidden_row(hidden, fv, parent_uri, 'unsuppress' => 'Y')],
+                            dry_run: true)
+        expect(only_parent.warnings).to be_empty
       end
 
       it 'publishes a digital object and unpublishes its file version in one row' do
@@ -268,6 +317,16 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
       result = apply([mismatch_row(hidden, fv, {'unpublish_file_version' => 'Y'}, owner_lock_version: 0)])
       expect(result.results.last.status).to eq('skipped')
       expect(@db[:file_version].where(id: fv).get(:publish)).to eq(1)
+    end
+
+    it 'stops writing once the job is canceled' do
+      first = digital_object_row(publish: 0)
+      second = digital_object_row(publish: 0)
+      checks = 0
+      result = apply([mismatch_row(first, file_version_row(first), {'publish' => 'Y'}), mismatch_row(second, file_version_row(second), {'publish' => 'Y'})],
+                     canceled: -> { (checks += 1) > 1 })
+      expect(result.summary).to eq('changed' => 1, 'canceled' => 1)
+      expect(@db[:digital_object].where(id: [first, second]).order(:id).select_map(:publish)).to eq([1, 0])
     end
 
     it 'shows the worse result of a row with two marks' do

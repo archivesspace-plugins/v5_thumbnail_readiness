@@ -16,7 +16,8 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
 
     DB.open(false) do |db|
       V5ThumbnailReadiness.check_schema!(db)
-      remediation = V5ThumbnailReadiness::Remediation::Upload.new(db, rows, :username => @job.owner.username, :dry_run => dry_run)
+      remediation = V5ThumbnailReadiness::Remediation::Upload.new(db, rows, :username => @job.owner.username, :dry_run => dry_run,
+                                                                  :canceled => -> { canceled? })
       log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{V5ThumbnailReadiness.count(rows.length, 'row')}")
       remediation.run
 
@@ -35,7 +36,7 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
   private
 
   def attach_result(rows, statuses)
-    columns = rows.first.keys + %w[result message]
+    columns = (rows.first.keys - %w[result message]) + %w[result message] # an uploaded result CSV has them already
     result_rows = rows.each_with_index.map do |row, i|
       status, message = statuses.fetch(i + 2, ['', ''])
       row.merge('result' => status, 'message' => message)

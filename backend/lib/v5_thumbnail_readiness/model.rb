@@ -28,9 +28,10 @@ module V5ThumbnailReadiness
   # A digital object instance of a resource, archival object or accession
   Instance = Struct.new(:id, :is_representative, :digital_object, keyword_init: true)
 
-  # type: :resource, :archival_object or :accession
+  # type: :resource, :archival_object or :accession. instances: the digital object instances;
+  # any_representative: an instance of any type is marked representative
   Record = Struct.new(:type, :id, :repo_id, :title, :identifier, :publish, :suppressed, :lock_version,
-                      :parent_id, :position, :root_record_id, :instances, keyword_init: true) do
+                      :parent_id, :position, :root_record_id, :instances, :any_representative, keyword_init: true) do
     def uri
       "/repositories/#{repo_id}/#{type}s/#{id}"
     end

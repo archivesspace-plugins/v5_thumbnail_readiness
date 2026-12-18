@@ -13,6 +13,12 @@ RSpec.describe V5ThumbnailReadiness::CsvFile do
     expect(described_class.read(file.path)).to eq([{'a' => '=HYPERLINK("x")', 'b' => '-1'}, {'a' => 'plain, quoted', 'b' => "'kept"}])
   end
 
+  it 'leaves out empty rows' do
+    file.write("a,b\n1,2\n,\n\n3,\n")
+    file.flush
+    expect(described_class.read(file.path)).to eq([{'a' => '1', 'b' => '2'}, {'a' => '3', 'b' => ''}])
+  end
+
   it 'reads a file with a byte order mark' do
     file.write("\xEF\xBB\xBFa,b\n1,2\n")
     file.flush

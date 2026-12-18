@@ -9,9 +9,11 @@ module V5ThumbnailReadiness
 
     module_function
 
-    # Whether the upgrade will mark this resource's or archival object's only shown instance representative
+    # Whether the upgrade will mark this resource's or archival object's only shown instance representative.
+    # 185 leaves records with any instance marked representative, digital object or not.
     def marks?(record)
-      record.type != :accession && record.representative_instance.nil? && shown_instances(record).length == 1
+      record.type != :accession && !record.any_representative && record.representative_instance.nil? &&
+        shown_instances(record).length == 1
     end
 
     # Instances 185 counts: published, unsuppressed digital object with a published http, https or data:
