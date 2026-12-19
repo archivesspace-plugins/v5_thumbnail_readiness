@@ -18,13 +18,13 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
       V5ThumbnailReadiness.check_schema!(db)
       remediation = V5ThumbnailReadiness::Remediation::Upload.new(db, rows, :username => @job.owner.username, :dry_run => dry_run,
                                                                   :canceled => -> { canceled? })
-      log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{V5ThumbnailReadiness.count(rows.length, 'row')}")
+      log("#{dry_run ? 'Dry run, nothing is written. ' : ''}Report: #{remediation.report}, #{V5ThumbnailReadiness.pluralize(rows.length, 'row')}")
       remediation.run
 
-      log(remediation.summary.map { |status, n| "#{status}: #{V5ThumbnailReadiness.count(n, 'row')}" }.join(', '))
+      log(remediation.summary.map { |status, n| "#{status}: #{V5ThumbnailReadiness.pluralize(n, 'row')}" }.join(', '))
       remediation.warnings.each { |w| log("Warning: #{w}") }
       attach_result(rows, remediation.row_statuses)
-      log('Download the result CSV under Files: the second file, after your upload')
+      log('Download the result CSV under Files section, it is the second link.')
     end
 
     self.success!
@@ -36,7 +36,8 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
   private
 
   def attach_result(rows, statuses)
-    columns = (rows.first.keys - %w[result message]) + %w[result message] # an uploaded result CSV has them already
+    # remove previous result and message columns if they exist, and add them at the end
+    columns = (rows.first.keys - %w[result message]) + %w[result message] 
     result_rows = rows.each_with_index.map do |row, i|
       status, message = statuses.fetch(i + 2, ['', ''])
       row.merge('result' => status, 'message' => message)

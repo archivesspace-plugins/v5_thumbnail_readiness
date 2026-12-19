@@ -22,7 +22,7 @@ class V5ThumbnailReadinessReportRunner < JobRunner
 
       attach_csv(report) { |io| V5ThumbnailReadiness::CsvFile.write(io, V5ThumbnailReadiness::Reports::COLUMNS.fetch(report), rows) }
       records = rows.map { |row| row['record_uri'] }.uniq.length
-      found = "#{V5ThumbnailReadiness.count(records, 'record')}, #{V5ThumbnailReadiness.count(rows.length, 'row')}."
+      found = "#{V5ThumbnailReadiness.pluralize(records, 'record')}, #{V5ThumbnailReadiness.pluralize(rows.length, 'row')}."
       log("#{found} #{rows.empty? ? 'Nothing to do for this report.' : 'Download the CSV under Files.'}")
       log_cases(rows)
       log("What the report lists and what to do: #{V5ThumbnailReadiness::Reports.readme(report)}") unless rows.empty?
@@ -41,7 +41,7 @@ class V5ThumbnailReadinessReportRunner < JobRunner
     V5ThumbnailReadiness::Reports::CASES.each do |kase, explanation|
       next unless by_case[kase]
 
-      log("#{kase}: #{V5ThumbnailReadiness.count(by_case[kase].map { |row| row['record_uri'] }.uniq.length, 'record')}. #{explanation}")
+      log("#{kase}: #{V5ThumbnailReadiness.pluralize(by_case[kase].map { |row| row['record_uri'] }.uniq.length, 'record')}. #{explanation}")
     end
   end
 

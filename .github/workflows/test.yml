@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - image: ruby:3.3
-            gems: sequel:5.100.0 sqlite3 # Sequel of 4.2.1
+            gems: sequel:5.100.0 sqlite3 # # Sequel of 4.2.1, sqlite3 is used in unit testing, integration testing uses mysql
           - image: jruby:9.2 # Ruby 2.5, the floor of ArchivesSpace 3.4.x
             gems: sequel:5.9.0 jdbc-sqlite3 # Sequel of 3.4.0
     steps:
