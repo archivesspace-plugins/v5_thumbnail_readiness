@@ -19,7 +19,7 @@ fr:
     file: CSV du rapport modifié
     dry_run: Essai à blanc
     _frontend:
-      intro: "Importez un CSV de « v5 Thumbnail Readiness : rapport » avec vos choix marqués Y. Les notices modifiées depuis le rapport sont ignorées. Commencez par un essai à blanc, qui n'écrit rien ; le CSV de résultat indique ce qui arriverait à chaque ligne."
+      intro: "Importez un CSV de « v5 Thumbnail Readiness : rapport » avec vos choix marqués Y. Les notices modifiées depuis le rapport sont ignorées. Commencez par un essai à blanc, qui n'écrit rien. Le CSV de résultat indique ce qui arriverait à chaque ligne."
   job:
     types:
       v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness : rapport"

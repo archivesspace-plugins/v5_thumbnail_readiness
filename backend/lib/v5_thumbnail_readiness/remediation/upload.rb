@@ -20,7 +20,7 @@ module V5ThumbnailReadiness
         @warnings = []
       end
 
-      # The report the file comes from; raises unless it is one this job can apply
+      # The report the file comes from. Raises unless it is one this job can apply
       def report
         @report ||= begin
           reports = @rows.map { |row| row['report'] }.uniq

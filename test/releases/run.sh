@@ -3,7 +3,7 @@
 #   ./run.sh [VERSION...]   default: 3.4.1 3.5.1 4.0.0 4.2.1, then 5.0.0-RC1 on the last database (v5.rb)
 #                           (V5_CHECK=0 skips it)
 #   ./run.sh try VERSION [--seed]
-#                           start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin);
+#                           start VERSION with the plugin and leave it running (http://localhost:8080, admin / admin).
 #                           --seed adds the records of seed.rb, the cases of the specification
 #   ./run.sh down           stop everything and delete the test data
 # A second stack next to a running one: TEST_PROJECT=name BACKEND_PORT=.. STAFF_PORT=.. PUBLIC_PORT=.. ./run.sh ...

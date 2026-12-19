@@ -21,7 +21,7 @@ module V5ThumbnailReadiness
         }
       end
 
-      # One row per instance; display gives the card each instance shows today, if any
+      # One row per instance. display gives the card each instance shows today, if any
       def instance_rows(report, kase, record, repository, display)
         cards = display ? display.cards : []
         seen = Hash.new(0)

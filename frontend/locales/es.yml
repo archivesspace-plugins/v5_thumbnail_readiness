@@ -19,7 +19,7 @@ es:
     file: CSV del informe editado
     dry_run: Simulación
     _frontend:
-      intro: "Suba un CSV de «v5 Thumbnail Readiness: informe» con sus elecciones marcadas con Y. Los registros modificados después del informe se omiten. Empiece con una simulación, que no escribe nada; el CSV de resultados indica qué pasaría con cada fila."
+      intro: "Suba un CSV de «v5 Thumbnail Readiness: informe» con sus elecciones marcadas con Y. Los registros modificados después del informe se omiten. Empiece con una simulación, que no escribe nada. El CSV de resultados indica qué pasaría con cada fila."
   job:
     types:
       v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness: informe"

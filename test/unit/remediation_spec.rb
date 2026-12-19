@@ -1,5 +1,5 @@
 # Remediation against an in-memory SQLite database with the columns it touches (needs the sequel and sqlite3 gems,
-# jdbc-sqlite3 on JRuby; skipped without them)
+# jdbc-sqlite3 on JRuby, and is skipped without them)
 require_relative 'spec_helper'
 
 SQLITE_URL = begin
@@ -93,6 +93,20 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
       expect(@db[:archival_object].where(id: @ao).get(:last_modified_by)).to eq('tester')
     end
 
+    it 'reads a mark as the CSV importers read a boolean' do
+      %w[y Yes TRUE t 1].each do |mark|
+        @db[:instance].update(is_representative: nil)
+        @db[:instance].where(id: @i1).update(is_representative: 1)
+        @db[:archival_object].where(id: @ao).update(lock_version: 5)
+        apply([multiple_row(@do1, current: true), multiple_row(@do2).merge('make_representative' => mark)])
+        expect([mark, representatives]).to eq([mark, [nil, 1]])
+      end
+      %w[n no false 0 x].each do |mark|
+        result = apply([multiple_row(@do1, current: true), multiple_row(@do2).merge('make_representative' => mark)], dry_run: true)
+        expect([mark, result.summary]).to eq([mark, 'unchanged' => 2])
+      end
+    end
+
     it 'accepts a file without the rows of other instances' do
       result = apply([multiple_row(@do2, choose: true)])
       expect(representatives).to eq([nil, 1])
@@ -144,7 +158,7 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
   end
 
   describe 'accession representatives (scenarios 10 and 11)' do
-    # [accession id, rows]; the rows' digital_object_uri tell the instances apart
+    # [accession id, rows]. The rows' digital_object_uri tell the instances apart
     def accession_rows(currents, chosen)
       acc = @db[:accession].insert(repo_id: 2, lock_version: 3)
       dos = currents.map do |current|
@@ -274,7 +288,7 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
         hidden = digital_object_row(publish: 0)
         fv = file_version_row(hidden)
         result = apply([mismatch_row(hidden, fv, {'publish' => 'Y', 'unpublish_file_version' => 'Y'})])
-        expect(result.row_statuses).to eq(2 => ['changed', "published; file version #{fv} unpublished"])
+        expect(result.row_statuses).to eq(2 => ['changed', "published, and file version #{fv} unpublished"])
         expect(result.summary).to eq('changed' => 1)
         expect([@db[:digital_object].where(id: hidden).get(:publish), @db[:file_version].where(id: fv).get(:publish)]).to eq([1, 0])
       end
@@ -334,7 +348,7 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
       fv = file_version_row(hidden)
       row = mismatch_row(hidden, fv, {'publish' => 'Y', 'unpublish_file_version' => 'Y'}).merge('hidden_record_published' => 'true')
       expect(apply([row]).row_statuses[2])
-        .to eq(['skipped', "published or suppressed changed since the report; file version #{fv} unpublished"])
+        .to eq(['skipped', "published or suppressed changed since the report, and file version #{fv} unpublished"])
     end
   end
 end

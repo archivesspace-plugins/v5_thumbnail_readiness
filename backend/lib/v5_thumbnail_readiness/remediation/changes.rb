@@ -1,6 +1,6 @@
 module V5ThumbnailReadiness
   module Remediation
-    # Applies the marked rows of one report; rows are [row number, row] pairs
+    # Applies the marked rows of one report. Rows are [row number, row] pairs
     class Changes
       attr_reader :warnings
 
@@ -32,8 +32,11 @@ module V5ThumbnailReadiness
         @results.add(rows, status, message)
       end
 
+      # The values ArchivesSpace's CSV importers read as true (normalize_boolean), in any case
+      TRUE_VALUES = %w[1 t y yes true].freeze
+
       def yes?(value)
-        value.to_s.strip.casecmp('y').zero?
+        TRUE_VALUES.include?(value.to_s.strip.downcase)
       end
 
       def id_from_uri(uri, table)

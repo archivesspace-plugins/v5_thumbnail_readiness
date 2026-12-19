@@ -19,7 +19,7 @@ en:
     file: Edited report CSV
     dry_run: Dry run
     _frontend:
-      intro: Upload a report CSV of v5 Thumbnail Readiness Report with your choices marked Y. Records changed since the report are skipped. Start with a dry run, which writes nothing; the result CSV says what would happen to each row.
+      intro: Upload a report CSV of v5 Thumbnail Readiness Report with your choices marked Y. Records changed since the report are skipped. Start with a dry run, which writes nothing. The result CSV says what would happen to each row.
   job:
     types:
       v5_thumbnail_readiness_report_job: v5 Thumbnail Readiness Report

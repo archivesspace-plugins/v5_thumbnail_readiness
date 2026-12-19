@@ -19,7 +19,7 @@ de:
     file: Bearbeitete Bericht-CSV
     dry_run: Probelauf
     _frontend:
-      intro: "Laden Sie eine CSV-Datei von „v5 Thumbnail Readiness: Bericht“ hoch, Ihre Auswahl mit Y markiert. Datensätze, die seit dem Bericht geändert wurden, werden übersprungen. Beginnen Sie mit einem Probelauf, der nichts schreibt; die Ergebnis-CSV zeigt, was mit jeder Zeile geschehen würde."
+      intro: "Laden Sie eine CSV-Datei von „v5 Thumbnail Readiness: Bericht“ hoch, Ihre Auswahl mit Y markiert. Datensätze, die seit dem Bericht geändert wurden, werden übersprungen. Beginnen Sie mit einem Probelauf, der nichts schreibt. Die Ergebnis-CSV zeigt, was mit jeder Zeile geschehen würde."
   job:
     types:
       v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness: Bericht"

@@ -4,7 +4,7 @@ require_relative 'v5_thumbnail_readiness/remediation'
 require_relative 'v5_thumbnail_readiness/csv_file'
 
 module V5ThumbnailReadiness
-  # Schema versions of 3.4.0 .. 4.2.1. v5 starts at 176; 180 adds the display flags this plugin prepares for.
+  # Schema versions of 3.4.0 .. 4.2.1. v5 starts at 176, and 180 adds the display flags this plugin prepares for.
   SUPPORTED_SCHEMA = (172..175).freeze
 
   def self.pluralize(n, noun)

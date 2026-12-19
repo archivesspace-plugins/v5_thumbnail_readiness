@@ -3,7 +3,7 @@ require_relative 'rows'
 module V5ThumbnailReadiness
   module Reports
     # Accession with more than one representative instance (possible only through the API). Migration 183
-    # keeps the first; the archivist may choose another.
+    # keeps the first, but the archivist may choose another.
     module AccessionRepresentatives
       module_function
 

@@ -31,7 +31,7 @@ module V5ThumbnailReadiness
         @list.each_with_object({}) do |r, h|
           r.row_numbers.each do |n|
             status, message = h[n]
-            h[n] = status ? [[status, r.status].min_by { |s| STATUS_ORDER.index(s) }, "#{message}; #{r.message}"] : [r.status, r.message]
+            h[n] = status ? [[status, r.status].min_by { |s| STATUS_ORDER.index(s) }, "#{message}, and #{r.message}"] : [r.status, r.message]
           end
         end
       end

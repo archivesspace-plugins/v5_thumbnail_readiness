@@ -43,7 +43,7 @@ module V5ThumbnailReadiness
 
     # A resource with no representative image of its own: the first published archival object, depth
     # first by position, that has a representative instance. Its digital object may give no image.
-    # Unpublished archival objects hide their subtree; suppression is not checked.
+    # Unpublished archival objects hide their subtree. Suppression is not checked.
     def tree_image(tree)
       walk_order(tree).each do |ao|
         if (instance = ao.representative_instance)
@@ -97,7 +97,7 @@ module V5ThumbnailReadiness
 
     # 4.2.1 find_representative_in_digital_object_tree, row for row: a component appears once per file
     # version (or once without one), siblings by position. A component with a published representative
-    # file version wins; otherwise the last one put in the pocket, so the result may show no image.
+    # file version wins, otherwise the last one put in the pocket, so the result may show no image.
     # The raw publish column is tested for nil only, so an unpublished file version counts too.
     def component_fallback(components)
       rows = components.flat_map do |c|

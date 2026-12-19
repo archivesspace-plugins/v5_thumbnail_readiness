@@ -3,14 +3,14 @@ require_relative 'record_uris'
 module V5ThumbnailReadiness
   module Remediation
     # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass today's
-    # validation; unsuppressing goes through ArchivesSpace. Changed records get a new lock version and
+    # validation. Unsuppressing goes through ArchivesSpace. Changed records get a new lock version and
     # system_mtime, so they are reindexed.
     class Writer
       class StaleRecordError < StandardError; end
 
       attr_reader :db, :uris, :changed_uris
 
-      # canceled: called between records; once it returns true, nothing more is written
+      # canceled: called between records. Once it returns true, nothing more is written
       def initialize(db, username:, dry_run:, canceled: nil)
         @db = db
         @uris = RecordUris.new(db)

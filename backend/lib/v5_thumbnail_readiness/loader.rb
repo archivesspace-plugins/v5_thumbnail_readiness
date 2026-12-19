@@ -7,7 +7,7 @@ module V5ThumbnailReadiness
   # the repositories asked for. Read-only.
   class Loader
     BATCH = Integer(ENV.fetch('V5_THUMBNAIL_READINESS_BATCH_SIZE', '500'))
-    FILE_URI_PREFIX = 512 # enough to tell the scheme; data: URIs can be megabytes
+    FILE_URI_PREFIX = 512 # enough to tell the scheme, since data: URIs can be megabytes
 
     attr_reader :repositories
 
@@ -138,7 +138,7 @@ module V5ThumbnailReadiness
       end
     end
 
-    # { owner id => [FileVersion] } in id order; publish stays the raw column value (see Legacy)
+    # { owner id => [FileVersion] } in id order. publish stays the raw column value (see Legacy)
     def file_versions(owner_column, owner_ids)
       @db[:file_version].where(owner_column => owner_ids).order(:id)
         .select(:id, owner_column, :publish, :is_representative, :use_statement_id, :xlink_show_attribute_id, :file_format_name_id,

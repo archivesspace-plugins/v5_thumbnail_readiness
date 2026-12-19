@@ -1,6 +1,6 @@
 module V5ThumbnailReadiness
   # Plain data read from the database, so the rules run without ArchivesSpace (spec/).
-  # Flags are booleans; ids are integers; lists are in the order ArchivesSpace reads them.
+  # Flags are booleans, ids are integers, and lists are in the order ArchivesSpace reads them.
 
   # A file version of a digital object or of one of its components
   FileVersion = Struct.new(:id, :file_uri, :publish, :is_representative, :use_statement, :xlink_show, :file_format_name,
@@ -28,7 +28,7 @@ module V5ThumbnailReadiness
   # A digital object instance of a resource, archival object or accession
   Instance = Struct.new(:id, :is_representative, :digital_object, keyword_init: true)
 
-  # type: :resource, :archival_object or :accession. instances: the digital object instances;
+  # type: :resource, :archival_object or :accession. instances: the digital object instances.
   # any_representative: an instance of any type is marked representative
   Record = Struct.new(:type, :id, :repo_id, :title, :identifier, :publish, :suppressed, :lock_version,
                       :parent_id, :position, :root_record_id, :instances, :any_representative, keyword_init: true) do

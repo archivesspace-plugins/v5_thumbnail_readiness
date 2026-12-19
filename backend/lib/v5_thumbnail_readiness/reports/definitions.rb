@@ -1,6 +1,6 @@
 module V5ThumbnailReadiness
   # The four reports of the ANW-3070 specification. Each returns CSV rows (hashes keyed by column) for
-  # one record; the first column names the report, so the remediation job knows what it was given.
+  # one record. The first column names the report, so the remediation job knows what it was given.
   module Reports
     MULTIPLE_THUMBNAILS = 'multiple_thumbnails'.freeze
     RESOURCE_COVER = 'resource_cover'.freeze
@@ -16,13 +16,13 @@ module V5ThumbnailReadiness
     # Values of the case column, with the report log line that explains each
     CASES = {
       NO_REPRESENTATIVE => 'No representative instance, two or more thumbnails or icons. Put Y on the instance v5 should show.',
-      REPRESENTATIVE_NOT_SHOWN => 'The representative instance cannot be shown in this version, so the other instances show too; ' \
+      REPRESENTATIVE_NOT_SHOWN => 'The representative instance cannot be shown in this version, so the other instances show too. ' \
                                   'v5 shows only the representative one. A Y on another instance moves the flag.',
       UPGRADE_MARKS_COMPETING => 'The upgrade marks a single instance representative on competing_record_uri (the resource or an ' \
                                  'archival object in its tree), whose image v5 shows instead (or, for the resource, its icon when ' \
                                  'the tree has no v5 image).',
       OWN_REPRESENTATIVE_NOT_SHOWN => "The resource's own representative instance cannot be shown in this version, so the " \
-                                      "thumbnail comes from its tree; v5 shows the resource's own image instead (or its icon " \
+                                      "thumbnail comes from its tree. v5 shows the resource's own image instead (or its icon " \
                                       'when the tree has no v5 image).'
     }.freeze
 
