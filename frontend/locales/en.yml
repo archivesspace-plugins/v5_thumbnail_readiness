@@ -1,0 +1,26 @@
+en:
+  v5_thumbnail_readiness_report_job:
+    _singular: v5 Thumbnail Readiness Report
+    _plural: v5 Thumbnail Readiness Reports
+    report: Report
+    report_multiple_thumbnails: Records showing several thumbnails or icons
+    report_resource_cover: Resources whose thumbnail may change
+    report_publication_mismatch: Thumbnails from unpublished or suppressed digital objects
+    report_accession_representatives: Accessions with more than one representative instance
+    scope: Repositories
+    scope_all: All repositories
+    scope_repository: This repository only
+    _frontend:
+      intro: Run before upgrading to v5. Each report lists records whose thumbnails or icons the v5 upgrade changes and that the upgrade cannot decide for you. Download the CSV under Files, mark your choices with Y and upload it with v5 Thumbnail Readiness Apply Changes.
+      readme: "Documentation (README, in English): what each report lists and what to do"
+  v5_thumbnail_readiness_remediate_job:
+    _singular: v5 Thumbnail Readiness Apply Changes
+    _plural: v5 Thumbnail Readiness Apply Changes
+    file: Edited report CSV
+    dry_run: Dry run
+    _frontend:
+      intro: Upload a report CSV of v5 Thumbnail Readiness Report with your choices marked Y. Records changed since the report are skipped. Start with a dry run, which writes nothing. The result CSV says what would happen to each row.
+  job:
+    types:
+      v5_thumbnail_readiness_report_job: v5 Thumbnail Readiness Report
+      v5_thumbnail_readiness_remediate_job: v5 Thumbnail Readiness Apply Changes
