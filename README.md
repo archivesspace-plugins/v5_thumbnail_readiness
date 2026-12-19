@@ -48,8 +48,10 @@ changed, left unchanged, skipped or rejected, and why. Then run it again without
 - A record edited since the report is skipped (its lock version changed). Run the report again for it.
 - Rows without such a mark change nothing and may be deleted or cleared. Extra columns you add are ignored, but do
   not change the others. A result CSV can be uploaded again, for example the dry run's for the real run.
-- Changed records are reindexed. Changes are plain database writes to the flags shown in the report, so
-  the records' other data and their instance ids stay as they are. Unsuppressing is the exception (below).
+- Changed records are reindexed. Changes are plain database writes that set only the flags shown in the
+  report, like the v5 migrations do. Saving the whole record instead would rewrite all its fields and
+  recreate its subrecords (instances, file versions, dates, notes) with new ids. Unsuppressing is the
+  exception: it uses ArchivesSpace's own Unsuppress (below).
 - Canceling the job stops it between records: the result CSV marks the rows not applied as `canceled`.
 - Back up the database first, as for any batch change.
 

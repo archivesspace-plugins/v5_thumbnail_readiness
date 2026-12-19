@@ -2,9 +2,10 @@ require_relative 'record_uris'
 
 module V5ThumbnailReadiness
   module Remediation
-    # Writes plain SQL, like the v5 migrations do, so instance ids stay and old records need not pass today's
-    # validation. Unsuppressing goes through ArchivesSpace. Changed records get a new lock version and
-    # system_mtime, so they are reindexed.
+    # Writes plain SQL that sets only the flags in the report, like the v5 migrations do. A record save
+    # (update_from_json) would rewrite every field and recreate the subrecords with new ids. Unsuppressing
+    # goes through ArchivesSpace's set_suppressed. Changed records get a new lock version and system_mtime,
+    # so they are reindexed.
     class Writer
       class StaleRecordError < StandardError; end
 
