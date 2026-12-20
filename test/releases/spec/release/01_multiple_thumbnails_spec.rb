@@ -10,7 +10,11 @@ RSpec.describe 'Records showing several thumbnails or icons (scenarios 1 to 3)' 
   statuses = ->(rows) { by_record(rows).map { |title, list| [title, list.map { |r| r['result'] }.uniq.join] }.to_h }
 
   context 'Scenario 1: an administrator runs the report for one repository' do
-    before(:all) { data[:rows], data[:log] = report('multiple_thumbnails') }
+    before(:all) { data[:rows], data[:log], data[:header] = report('multiple_thumbnails') }
+
+    it 'marks make_representative as the column to edit' do
+      expect(data[:header].grep(/editable/)).to eq(['make_representative (editable)'])
+    end
 
     it 'lists each record with its case' do
       cases = by_record(data[:rows]).map { |title, list| [title, list.map { |r| r['case'] }.uniq.join] }.to_h
@@ -67,7 +71,11 @@ RSpec.describe 'Records showing several thumbnails or icons (scenarios 1 to 3)' 
     end
 
     context 'and uploads the file for real' do
-      before(:all) { data[:real], = remediate(data[:edit], dry_run: false) }
+      before(:all) { data[:real], _, data[:real_header] = remediate(data[:edit], dry_run: false) }
+
+      it 'writes a result CSV with the same editable mark, then the result and message' do
+        expect(data[:real_header].last(3)).to eq(['make_representative (editable)', 'result', 'message'])
+      end
 
       context 'Scenario 2: the records with one mark' do
         it 'make the marked instance of Multi A representative' do

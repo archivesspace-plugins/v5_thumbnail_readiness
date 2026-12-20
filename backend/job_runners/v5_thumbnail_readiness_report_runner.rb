@@ -20,7 +20,10 @@ class V5ThumbnailReadinessReportRunner < JobRunner
         raise 'Canceled' if canceled?
       end
 
-      attach_csv(report) { |io| V5ThumbnailReadiness::CsvFile.write(io, V5ThumbnailReadiness::Reports::COLUMNS.fetch(report), rows) }
+      attach_csv(report) do |io|
+        V5ThumbnailReadiness::CsvFile.write(io, V5ThumbnailReadiness::Reports::COLUMNS.fetch(report), rows,
+                                            editable: V5ThumbnailReadiness::Reports::EDITABLE.fetch(report))
+      end
       records = rows.map { |row| row['record_uri'] }.uniq.length
       found = "#{V5ThumbnailReadiness.pluralize(records, 'record')}, #{V5ThumbnailReadiness.pluralize(rows.length, 'row')}."
       log("#{found} #{rows.empty? ? 'Nothing to do for this report.' : 'Download the CSV under Files.'}")

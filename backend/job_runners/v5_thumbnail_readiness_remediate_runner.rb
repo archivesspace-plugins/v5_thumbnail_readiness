@@ -43,7 +43,8 @@ class V5ThumbnailReadinessRemediateRunner < JobRunner
       row.merge('result' => status, 'message' => message)
     end
     file = Tempfile.new(['result', '.csv'])
-    V5ThumbnailReadiness::CsvFile.write(file, columns, result_rows)
+    V5ThumbnailReadiness::CsvFile.write(file, columns, result_rows,
+                                        editable: V5ThumbnailReadiness::Reports::EDITABLE.fetch(rows.first['report'], []))
     file.flush
     file.rewind
     @job.add_file(file)

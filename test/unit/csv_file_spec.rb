@@ -12,6 +12,20 @@ RSpec.describe V5ThumbnailReadiness::CsvFile do
     expect(described_class.read(file.path)).to eq([{'a' => '=x', 'b' => ''}, {'a' => 'plain, quoted', 'b' => "'kept"}])
   end
 
+  it 'marks the editable columns in the header and reads them back without the mark' do
+    described_class.write(file, %w[record_uri make_representative], [{'record_uri' => '/r/1', 'make_representative' => 'Y'}],
+                          editable: %w[make_representative])
+    file.flush
+    expect(File.readlines(file.path).first.chomp).to eq('record_uri,make_representative (editable)')
+    expect(described_class.read(file.path)).to eq([{'record_uri' => '/r/1', 'make_representative' => 'Y'}])
+  end
+
+  it 'reads a header with or without the editable mark' do
+    file.write("record_uri,Make_Representative (Editable),publish\n/r/1,Y,\n")
+    file.flush
+    expect(described_class.read(file.path).first.keys).to eq(%w[record_uri Make_Representative publish])
+  end
+
   it 'leaves out empty rows' do
     file.write("a,b\n1,2\n,\n\n3,\n")
     file.flush

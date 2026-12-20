@@ -25,11 +25,18 @@ def run_job(type, fields, csv: nil)
   [status, log, out]
 end
 
+# Rows keyed by column, without the (editable) marks, and the header as written
+def parse_csv(text)
+  table = CSV.parse(text.to_s, headers: true)
+  [table.map { |row| row.to_h.transform_keys { |k| k.sub(' (editable)', '') } }, table.headers]
+end
+
 def report(name, scope: 'repository')
   status, log, out = run_job('v5_thumbnail_readiness_report_job', {'report' => name, 'scope' => scope})
   raise "#{name} report #{status}: #{log}" unless status == 'completed'
 
-  [CSV.parse(out.to_s, headers: true).map(&:to_h), log]
+  rows, header = parse_csv(out)
+  [rows, log, header]
 end
 
 def csv_of(rows)
@@ -39,7 +46,7 @@ def csv_of(rows)
   end
 end
 
-# The result rows and the log. Raises unless the job completed and its totals count each row once.
+# The result rows, the log and the header. Raises unless the job completed and its totals count each row once.
 def remediate(rows, dry_run:)
   status, log, out = run_job('v5_thumbnail_readiness_remediate_job', {'dry_run' => dry_run}, csv: csv_of(rows))
   raise "Apply Changes #{status}: #{log}" unless status == 'completed'
@@ -47,7 +54,8 @@ def remediate(rows, dry_run:)
   counted = log.scan(/(?:would change|changed|unchanged|skipped|error): (\d+) rows?/).flatten.sum(&:to_i)
   raise "Apply Changes counted #{counted} of #{rows.length} rows: #{log}" unless counted == rows.length
 
-  [CSV.parse(out.to_s, headers: true).map(&:to_h), log]
+  rows, header = parse_csv(out)
+  [rows, log, header]
 end
 
 def by_record(rows)

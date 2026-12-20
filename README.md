@@ -39,8 +39,8 @@ Report**. Pick a report and whether to look at all repositories or this one. Whe
 download the CSV under **Files**. In the first two reports below its `case` column says why a record is
 listed, and the job log counts the records of each case and explains it in one line.
 
-Fill in the editable column(s) with `Y` (or any value ArchivesSpace's CSV importers read as true: `yes`,
-`true`, `t` or `1`, in any case), save as CSV (UTF-8) and upload it with **Create > Background
+Fill in the editable column(s), marked `(editable)` in the header, with `Y` (or any value ArchivesSpace's CSV
+importers read as true: `yes`, `true`, `t` or `1`, in any case), save as CSV (UTF-8) and upload it with **Create > Background
 Job > v5 Thumbnail Readiness Apply Changes**. Keep **Dry run** checked the first time: the job then
 writes nothing, and its result CSV (the second file under Files) says for each row whether it would be
 changed, left unchanged, skipped or rejected, and why. Then run it again without Dry run.
