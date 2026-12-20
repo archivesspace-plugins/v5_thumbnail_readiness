@@ -63,13 +63,22 @@ where v5 will show only one. One row per digital object instance.
 - `no_representative`: no representative instance, two or more thumbnails or icons. (Records with
   exactly one are marked representative by the upgrade itself and are not listed.)
 - `representative_not_shown`: an instance is marked representative, but its digital object has no file
-  version that this arhivesspace version can show as the representative image (for example its image is a data:
+  version that this ArchivesSpace version can show as the representative image (for example its image is a data:
   URI, or it has only a link), so the page shows the other instances too. v5 shows only the
   representative one.
 
 Editable: `make_representative`. Put `Y` on the instance to show in v5, at most one per record. For
 `representative_not_shown` this moves the representative flag. Resources whose thumbnail comes from their tree are in the next
 report instead.
+
+`current_representative` is not edited: it shows which instance is representative now (`Y`), for example the one
+that `representative_not_shown` cannot display, or an accession's duplicates. The upload compares it with the
+database and skips a record whose representative instances changed since the report (only the rows still in the
+file count, so deleting rows is fine). `make_representative` is the only column the upload acts on: empty leaves
+the record as it is, one mark sets that instance (on the current one: unchanged, or for an accession, keeps only
+it), two marks on one record are an error. With a single column edited in place, "leave it" and "I chose this
+one" would look the same, moving the flag would need the old `Y` removed by hand, and the check for changes since
+the report would have nothing to compare.
 
 ### Resources whose thumbnail may change
 
@@ -113,7 +122,7 @@ messages, under the worse of the two results.
 ### Accessions with more than one representative instance
 
 Possible only through the API. The upgrade keeps the first. To keep another, put `Y` in
-`make_representative` on it (one per accession).
+`make_representative` on it (one per accession). The two representative columns work as described above.
 
 ## Testing
 
