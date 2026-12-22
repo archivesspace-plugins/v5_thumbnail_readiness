@@ -11,21 +11,24 @@ with a message. Older than 3.4.0: upgrade to 4.2.1 first, run the plugin, then u
 In ArchivesSpace 4.2.1 and earlier, a resource or archival object page could show several thumbnails, one
 for each digital object instance. It could also show thumbnails from digital objects or components that
 were unpublished or suppressed. A resource without an image of its own took its thumbnail from an archival
-object in its tree, and an accession could have more than one representative instance (only through the API).
+object in its tree, and an accession could have more than one representative instance.
 
 In v5, each resource, archival object or accession page shows at most one thumbnail, from a published and
 unsuppressed digital object. That thumbnail comes from the record's representative instance or, for a
-resource, from its tree, which can be a different archival object than before. During the v5 upgrade,
-migration 185 marks a record's only instance with an image as representative, and migration 183 keeps the
+resource, from its tree, which can be a different archival object than before v5.
+
+During the v5 upgrade, migration 185 marks a record's only shown digital object instance as representative, and migration 183 keeps the
 first of an accession's representative instances. Other cases are left for the archivist to fix, and
 ArchivesSpace itself has no way to find them before upgrading.
 
-This plugin must be run before upgrading to v5. Itsreports list the records whose thumbnails or icons change
+This plugin must be run before upgrading to v5. Its reports list the records whose thumbnails or icons change
 in v5, the unpublished or suppressed digital objects that pages show today, and accessions with more than one
-representative instance. Apply Changes then makes the changes you mark in the report CSVs.
+representative instance.
+
+By editing the editable columns of the reports, you can mark the desired changes and use the plugin's "Apply Changes" to apply them.
 
 If none of your records link more than one digital object, and all digital objects with images are
-published and unsuppressed, you most likely have nothing to do. The reports tell you for sure.
+published and unsuppressed, you most likely have nothing to do. The reports of this plugin will tell you for sure.
 
 ## Install
 
