@@ -78,6 +78,12 @@ Editable: `make_representative`. Put `Y` on the instance to show in v5, at most 
 `representative_not_shown` this moves the representative flag. Resources whose thumbnail comes from their tree are in the next
 report instead.
 
+Making an archival object's instance representative can change its resource's thumbnail right away, already
+in this version: a resource without a representative image of its own takes the first published archival
+object in its tree that has a representative instance, here and in v5 alike. A resource that then shows the
+same thumbnail here and in v5 is no longer in the next report. So apply this report first, then run the
+resource report (or run it again).
+
 `current_representative` is not edited: it shows which instance is representative now (`Y`), for example the one
 that `representative_not_shown` cannot display, or an accession's duplicates. The upload compares it with the
 database and skips a record whose representative instances changed since the report (only the rows still in the
