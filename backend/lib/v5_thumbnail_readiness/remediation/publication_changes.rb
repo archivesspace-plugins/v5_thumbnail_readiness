@@ -33,7 +33,8 @@ module V5ThumbnailReadiness
         current = db[table].where(:id => id).select(:publish, :suppressed).first
         return [:error, 'no longer exists'] unless current
 
-        reported = [row['hidden_record_published'] == 'true', row['hidden_record_suppressed'] == 'true']
+        # spreadsheets save the report's true and false as TRUE and FALSE
+        reported = [yes?(row['hidden_record_published']), yes?(row['hidden_record_suppressed'])]
         return [:skipped, 'published or suppressed changed since the report'] unless reported == [current[:publish] == 1, current[:suppressed] == 1]
 
         changes = {}
@@ -93,8 +94,8 @@ module V5ThumbnailReadiness
       # Unsuppressing a record also unsuppresses everything below it, so a component counts as unsuppressed
       # when it, its digital object or one of its ancestors was
       def fixed_row?(number, row, changed, unsuppressed)
-        published = row['hidden_record_published'] == 'true' || (changed.include?(number) && yes?(row['publish']))
-        shown = row['hidden_record_suppressed'] != 'true' || !(covering_uris(row) & unsuppressed).empty?
+        published = yes?(row['hidden_record_published']) || (changed.include?(number) && yes?(row['publish']))
+        shown = !yes?(row['hidden_record_suppressed']) || !(covering_uris(row) & unsuppressed).empty?
         published && shown
       end
 

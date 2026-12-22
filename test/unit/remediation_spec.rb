@@ -274,6 +274,14 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
         expect(@db[:digital_object].where(id: hidden).get(:lock_version)).to eq(2)
       end
 
+      it 'reads the TRUE and FALSE a spreadsheet saves' do
+        hidden = digital_object_row(suppressed: 1)
+        row = mismatch_row(hidden, file_version_row(hidden), {'unsuppress' => 'Y'})
+        result = apply([row.merge('hidden_record_published' => 'TRUE', 'hidden_record_suppressed' => 'TRUE')])
+        expect(statuses(result)).to eq([['changed', 'unsuppressed with its components and links']])
+        expect(unsuppressed).to eq([[:digital_object, hidden]])
+      end
+
       it 'does not unsuppress in a dry run' do
         hidden = digital_object_row(suppressed: 1)
         result = apply([mismatch_row(hidden, file_version_row(hidden), {'unsuppress' => 'Y'})], dry_run: true)
@@ -303,6 +311,22 @@ RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
         only_parent = apply([component_hidden_row(hidden, fv, child_uri), component_hidden_row(hidden, fv, parent_uri, 'unsuppress' => 'Y')],
                             dry_run: true)
         expect(only_parent.warnings).to be_empty
+        spreadsheet = ->(row) { row.merge('hidden_record_published' => 'TRUE', 'hidden_record_suppressed' => 'TRUE') }
+        saved = apply([spreadsheet.call(component_hidden_row(hidden, fv, child_uri)),
+                       spreadsheet.call(component_hidden_row(hidden, fv, parent_uri, 'unsuppress' => 'Y'))], dry_run: true)
+        expect(saved.warnings).to be_empty
+      end
+
+      it 'warns only about rows still hidden after a spreadsheet saves FALSE' do
+        hidden = digital_object_row(publish: 0, suppressed: 1)
+        fv = file_version_row(hidden)
+        uri, = component_row(hidden, suppressed: 0)
+        shown = component_hidden_row(hidden, fv, uri).merge('hidden_record_published' => 'TRUE', 'hidden_record_suppressed' => 'FALSE')
+        result = apply([mismatch_row(hidden, fv, {'unsuppress' => 'Y'}).merge('image_path' => 'representative', 'hidden_record_published' => 'FALSE',
+                                                                              'hidden_record_suppressed' => 'TRUE', 'publish' => 'Y'), shown],
+                       dry_run: true)
+        expect(result.row_statuses[2].first).to eq('would change')
+        expect(result.warnings).to be_empty
       end
 
       it 'publishes a digital object and unpublishes its file version in one row' do

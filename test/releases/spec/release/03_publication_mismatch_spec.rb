@@ -37,10 +37,12 @@ RSpec.describe 'Thumbnails from unpublished or suppressed digital objects (scena
   end
 
   context 'Scenario 7: the archivist marks digital objects and a component to publish or unsuppress, ' \
-          'and a file version of another digital object to unpublish, then uploads the file' do
+          'and a file version of another digital object to unpublish, saves the file in a spreadsheet and uploads it' do
     before(:all) do
       edit = data[:rows].map(&:dup)
       edit.each do |r|
+        # spreadsheets save the report's true and false as TRUE and FALSE
+        %w[hidden_record_published hidden_record_suppressed].each { |c| r[c] = r[c].upcase }
         r['publish'] = 'Y' if ['Mismatch rep', 'Mismatch accession'].include?(TITLE[r['record_uri']]) || TITLE[r['hidden_record_uri']] == 'mm-child'
         r['unsuppress'] = 'Y' if TITLE[r['record_uri']] == 'Mismatch older'
         next unless TITLE[r['record_uri']] == 'Mismatch unpublish'
