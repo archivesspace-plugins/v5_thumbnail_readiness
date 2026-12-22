@@ -8,6 +8,8 @@ module V5ThumbnailReadiness
   class Loader
     BATCH = Integer(ENV.fetch('V5_THUMBNAIL_READINESS_BATCH_SIZE', '500'))
     FILE_URI_PREFIX = 512 # enough to tell the scheme, since data: URIs can be megabytes
+    # Digital objects read are kept for the records that share them, up to this many, then read again
+    CACHE_LIMIT = 10 * BATCH
 
     attr_reader :repositories
 
@@ -64,6 +66,7 @@ module V5ThumbnailReadiness
     end
 
     def digital_object(id)
+      @digital_objects.clear if @digital_objects.size > CACHE_LIMIT
       load_digital_objects([id]) unless @digital_objects.key?(id)
       @digital_objects[id]
     end
@@ -93,6 +96,7 @@ module V5ThumbnailReadiness
     # { record id => [Instance] }, instances in id order
     def instances_by_record(type, ids)
       fk = :"#{type}_id"
+      @digital_objects.clear if @digital_objects.size > CACHE_LIMIT
       rows = @db[:instance].join(:instance_do_link_rlshp, :instance_id => :id)
                .where(Sequel.qualify(:instance, fk) => ids)
                .order(Sequel.qualify(:instance, :id))

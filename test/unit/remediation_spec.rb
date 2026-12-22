@@ -1,16 +1,6 @@
-# Remediation against an in-memory SQLite database with the columns it touches (needs the sequel and sqlite3 gems,
-# jdbc-sqlite3 on JRuby, and is skipped without them)
+# Remediation against an in-memory SQLite database with the columns it touches (SQLITE_URL in spec_helper)
 require_relative 'spec_helper'
 
-SQLITE_URL = begin
-  require 'sequel'
-  url = RUBY_ENGINE == 'jruby' ? 'jdbc:sqlite::memory:' : 'sqlite:/'
-  Sequel.connect(url).disconnect
-  url
-rescue LoadError, StandardError => e
-  warn "Skipping the remediation specs: #{e.message}"
-  nil
-end
 if SQLITE_URL
   require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/publication_upload'
   require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/representative_upload'

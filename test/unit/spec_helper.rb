@@ -3,6 +3,18 @@
 require_relative '../../backend/lib/v5_thumbnail_readiness/reports'
 require_relative '../../backend/lib/v5_thumbnail_readiness/csv_file'
 
+# In-memory SQLite for the specs that read or write a database: needs the sequel and sqlite3 gems (jdbc-sqlite3
+# on JRuby). Those specs are skipped without them.
+SQLITE_URL = begin
+  require 'sequel'
+  url = RUBY_ENGINE == 'jruby' ? 'jdbc:sqlite::memory:' : 'sqlite:/'
+  Sequel.connect(url).disconnect
+  url
+rescue LoadError, StandardError => e
+  warn "Skipping the database specs: #{e.message}"
+  nil
+end
+
 module Builders
   include V5ThumbnailReadiness
 
