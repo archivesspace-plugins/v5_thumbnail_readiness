@@ -8,14 +8,21 @@ with a message. Older than 3.4.0: upgrade to 4.2.1 first, run the plugin, then u
 
 ## Do I need it?
 
-In v5 a resource, archival object or accession page shows at most one thumbnail: the one of its
-representative digital object instance (Make Representative), or for a resource the first one in its
-tree. The v5 upgrade marks a record's only digital object instance representative by itself (migration
-185). Until v5, pages could also show:
+In ArchivesSpace 4.2.1 and earlier, a resource or archival object page could show several thumbnails, one
+for each digital object instance. It could also show thumbnails from digital objects or components that
+were unpublished or suppressed. A resource without an image of its own took its thumbnail from an archival
+object in its tree, and an accession could have more than one representative instance (only through the API).
 
-- several thumbnails or generic icons, one per digital object instance,
-- a thumbnail from an unpublished or suppressed digital object or component,
-- a resource thumbnail from its tree that v5 replaces with another one.
+In v5, each resource, archival object or accession page shows at most one thumbnail, from a published and
+unsuppressed digital object. That thumbnail comes from the record's representative instance or, for a
+resource, from its tree, which can be a different archival object than before. During the v5 upgrade,
+migration 185 marks a record's only instance with an image as representative, and migration 183 keeps the
+first of an accession's representative instances. Other cases are left for the archivist to fix, and
+ArchivesSpace itself has no way to find them before upgrading.
+
+This plugin must be run before upgrading to v5. Itsreports list the records whose thumbnails or icons change
+in v5, the unpublished or suppressed digital objects that pages show today, and accessions with more than one
+representative instance. Apply Changes then makes the changes you mark in the report CSVs.
 
 If none of your records link more than one digital object, and all digital objects with images are
 published and unsuppressed, you most likely have nothing to do. The reports tell you for sure.
