@@ -1,0 +1,26 @@
+ja:
+  v5_thumbnail_readiness_report_job:
+    _singular: "v5 Thumbnail Readiness：レポート"
+    _plural: "v5 Thumbnail Readiness：レポート"
+    report: レポート
+    report_multiple_thumbnails: 複数のサムネイルまたはアイコンを表示するレコード
+    report_resource_cover: サムネイルが変わる可能性のあるリソース
+    report_publication_mismatch: 非公開または抑制されたデジタルオブジェクトからのサムネイル
+    report_accession_representatives: 代表インスタンスが複数ある受託
+    scope: リポジトリ
+    scope_all: すべてのリポジトリ
+    scope_repository: このリポジトリのみ
+    _frontend:
+      intro: "v5 へのアップグレード前に実行してください。各レポートには、v5 へのアップグレードでサムネイルまたはアイコンが変わり、アップグレードが自動では決められないレコードが一覧表示されます。「ファイル」から CSV をダウンロードし、選択した行に Y を入力して、「v5 Thumbnail Readiness：変更の適用」でアップロードしてください。"
+      readme: "ドキュメント（README、英語）：各レポートの内容と対応方法"
+  v5_thumbnail_readiness_remediate_job:
+    _singular: "v5 Thumbnail Readiness：変更の適用"
+    _plural: "v5 Thumbnail Readiness：変更の適用"
+    file: 編集したレポート CSV
+    dry_run: ドライラン
+    _frontend:
+      intro: "「v5 Thumbnail Readiness：レポート」の CSV を、選択した行に Y を入力してアップロードしてください。レポート作成後に変更されたレコードはスキップされます。まず何も書き込まないドライランを実行してください。結果の CSV に各行がどうなるかが示されます。"
+  job:
+    types:
+      v5_thumbnail_readiness_report_job: "v5 Thumbnail Readiness：レポート"
+      v5_thumbnail_readiness_remediate_job: "v5 Thumbnail Readiness：変更の適用"
