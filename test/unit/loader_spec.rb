@@ -4,8 +4,6 @@ require 'logger'
 require 'stringio'
 
 RSpec.describe V5ThumbnailReadiness::Loader do
-  before(:all) { skip('sequel and sqlite3 gems missing') unless SQLITE_URL }
-
   before do
     @db = Sequel.connect(SQLITE_URL)
     @db.create_table(:repository) { primary_key :id; String :repo_code }

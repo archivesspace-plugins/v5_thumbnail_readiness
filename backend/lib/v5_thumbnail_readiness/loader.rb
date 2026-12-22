@@ -8,7 +8,6 @@ module V5ThumbnailReadiness
   class Loader
     BATCH = Integer(ENV.fetch('V5_THUMBNAIL_READINESS_BATCH_SIZE', '500'))
     FILE_URI_PREFIX = 512 # enough to tell the scheme, since data: URIs can be megabytes
-    # Digital objects read are kept for the records that share them, up to this many, then read again
     CACHE_LIMIT = 10 * BATCH
 
     attr_reader :repositories

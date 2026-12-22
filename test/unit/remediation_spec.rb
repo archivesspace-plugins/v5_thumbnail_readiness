@@ -1,10 +1,8 @@
 # Remediation against an in-memory SQLite database with the columns it touches (SQLITE_URL in spec_helper)
 require_relative 'spec_helper'
 
-if SQLITE_URL
-  require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/publication_upload'
-  require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/representative_upload'
-end
+require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/publication_upload'
+require_relative '../../backend/lib/v5_thumbnail_readiness/remediation/representative_upload'
 
 # Scenarios of the ANW-3070 specification tested here:
 #   2   Successfully designate one digital object instance of impacted records as representative
@@ -17,8 +15,6 @@ end
 #   11  Remediate duplicative representative digital object instances on accessions failure
 RSpec.describe 'V5ThumbnailReadiness::Remediation::Upload' do
   let(:reports) { V5ThumbnailReadiness::Reports }
-
-  before(:all) { skip('sequel and sqlite3 gems missing') unless SQLITE_URL }
 
   before do
     @db = Sequel.connect(SQLITE_URL)
